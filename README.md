@@ -1,116 +1,157 @@
-# Plataforma Web de Gestión Académica y Cultural — Centro Cultural Lucy Tejada
+# GEA — Plataforma Web de Gestión de Educación Artística (Centro Cultural Lucy Tejada)
 
-Prototipo funcional académico (Ingeniería de Software III, UTP) con dos módulos:
+Prototipo funcional académico (**Ingeniería de Software III, UTP**) enfocado en la gestión académica integral de los grupos presenciales desarrollados dentro del edificio del **Centro Cultural Lucy Tejada (Pereira)**, organizados por periodos, programas y grupos.
 
-- **Gestión académica** (obligatorio): estudiantes, educadores, programas, grupos, matrículas con control de cupo, asistencia, evaluaciones cualitativas, reportes, dashboard y auditoría.
-- **Gestión de escenarios culturales** (elegido): alquiler y reserva de escenarios (sin reservas superpuestas) y mantenimiento preventivo y correctivo con seguimiento, remisión a otras dependencias, evidencia e historial.
+- **Autores:** Santiago Jaramillo Duque, Victor Correa y Julian Valencia.
+- **Docente:** Guillermo Roberto Solarte.
+- **Fuentes de verdad:** *Documento de Visión y Alcance* y *Diseño Arquitectónico* (GEA).
 
-Autores: Jorge Luis Araque Gómez, Santiago Ángel Franco y Camilo Muñoz. Docente: Guillermo Roberto Solarte.
-Fuente de verdad: *Documento de Visión y Alcance* (17/09/2026). Diseño y plan en [`docs/superpowers`](docs/superpowers).
+> Todos los datos incluidos son **ficticios** para fines académicos y de demostración. No existe integración en vivo con sistemas reales de la Alcaldía de Pereira.
 
-> Todos los datos son **ficticios**. No hay integración con sistemas reales de la Alcaldía de Pereira.
+---
+
+## Alcance Funcional (7 Programas Oficiales)
+
+El sistema centraliza exclusivamente la gestión académica de los **7 programas oficiales** del Centro Cultural Lucy Tejada:
+
+1. **Laboratorio de Artes Visuales**
+2. **Danza**
+3. **Teatro**
+4. **Cuerdas Pulsadas**
+5. **Cuerdas Sinfónicas**
+6. **Banda Músico Marcial**
+7. **Coros**
+
+*(Módulos fuera de alcance según Visión y Alcance Sección 2.6: pagos, cobros, facturación, alquiler/reserva de escenarios, gestión de museo/biblioteca/bienes y aplicaciones móviles nativas).*
+
+---
 
 ## Requisitos
 
-- Node.js 20 o superior (probado con Node 24) y npm.
+- **Node.js 22.5 o superior** (probado en Node.js v26.13.1 usando el módulo nativo `node:sqlite`, sin necesidad de compilar binarios C++).
+- **npm** (incluido con Node.js).
 
-## Cómo hacerlo funcionar
+---
 
-1. **Instala Node.js** (versión 20 o superior) desde https://nodejs.org. Comprueba con `node -v`.
-2. **Descarga el proyecto** y entra a su carpeta:
+## Cómo hacerlo funcionar (Comandos de instalación y arranque)
+
+1. **Verifica tu versión de Node.js:**
 
 ```powershell
-git clone https://github.com/Jorginho918/plataforma-lucy-tejada.git
-cd plataforma-lucy-tejada
+node -v
 ```
 
-3. **Instala las dependencias** (API y frontend, una sola vez):
+2. **Entra a la carpeta del proyecto e instala las dependencias** (API y frontend):
 
 ```powershell
+cd GEA_Lucy_Tejada
 npm install
 ```
 
-4. **Crea la base de datos con los datos de demostración** (una sola vez; si lo repites, borra y recrea todo):
+3. **Inicializa y puebla la base de datos SQLite** con los 7 programas oficiales, periodos, grupos, política de privacidad (Ley 1581 de 2012) y usuarios de demostración:
 
 ```powershell
-npm run seed
+npm run seed -w api
 ```
 
-5. **Arranca la plataforma** (compila el frontend y levanta todo):
+4. **Compila el frontend y arranca la plataforma completa:**
 
 ```powershell
 npm start
 ```
 
-6. **Abre http://localhost:3001** en el navegador e inicia sesión con alguno de los usuarios de la tabla de abajo (contraseña `Lucy2026!`). Para detener el servidor, `Ctrl+C` en la terminal.
+*(Este comando ejecuta `npm run build -w web && npm run start -w api`).*
 
-Si cambias de puerto o algo no arranca: el puerto 3001 debe estar libre (ver variables de entorno al final).
+5. **Abre el navegador en** `http://localhost:3000` (o el puerto configurado en `PORT`) e inicia sesión con los usuarios de la tabla inferior. Para detener el servidor, presiona `Ctrl + C` en la terminal.
 
-Para desarrollar con recarga automática: `npm run dev` (API en el puerto 3001 y frontend en http://localhost:5173).
+### Otros comandos útiles
 
-Pruebas automáticas (API + frontend): `npm test`.
+- **Modo desarrollo (API con auto-recarga):** `npm run dev -w api`
+- **Modo desarrollo (Frontend Vite):** `npm run dev -w web`
+- **Pruebas automatizadas (Vitest + Supertest):** `npm test -w api`
 
-## Usuarios de demostración
+---
 
-Contraseña de **todos**: `Lucy2026!` (solo para esta demo; las cuentas creadas desde la plataforma reciben una clave temporal que deben cambiar en su primer ingreso).
+## Guía de Usuarios de Demostración y Autenticación (RBAC + MFA)
 
-| Rol | Correo |
-|---|---|
-| Administrador del sistema | `admin@lucytejada.test` |
-| Personal administrativo | `administrativo@lucytejada.test` |
-| Educador | `educador@lucytejada.test` |
-| Estudiante | `estudiante@lucytejada.test` |
-| Solicitante de escenario | `solicitante@lucytejada.test` |
-| Responsable de escenarios | `resp.escenarios@lucytejada.test` |
-| Solicitante de mantenimiento | `sol.mantenimiento@lucytejada.test` |
-| Responsable de mantenimiento | `resp.mantenimiento@lucytejada.test` |
+La contraseña de **todos** los usuarios precargados por el seed es: **`LucyTejada2026*`**
+*(Las cuentas nuevas creadas desde el sistema o cargadas por migración reciben una contraseña temporal aleatoria con cambio obligatorio en su primer ingreso).*
 
-El guion para presentar el prototipo está en [`docs/GUION-DEMO.md`](docs/GUION-DEMO.md).
+| Perfil / Rol | Correo Electrónico | Requiere MFA | Permisos y Alcance en el Sistema |
+| :--- | :--- | :---: | :--- |
+| **Representante de TI** | `ti@lucytejada.gov.co` | **Sí** | Administrador del sistema; único autorizado para crear cuentas administrativas, asignar roles, conciliar lotes de migración a producción y administrar políticas de privacidad. |
+| **Personal Administrativo** | `admin@lucytejada.gov.co` | **Sí** | Configura periodos, programas, grupos, cupos y horarios; crea cuentas de educadores; realiza matrículas asistidas y retiros con motivo obligatorio; consulta reportes y paneles. |
+| **Dirección** | `direccion@lucytejada.gov.co` | No | Consulta los 6 paneles de indicadores estratégicos y exporta reportes especializados (CSV, XLSX, PDF). |
+| **Educador (Danza)** | `educador.danza@lucytejada.gov.co` | No | Opera exclusivamente sobre sus grupos asignados: programa/cancela sesiones, registra asistencia (`Presente`/`Ausente`), califica evaluaciones (`Bajo=1`, `Intermedio=2`, `Alto=3`) y registra observaciones fechadas en la hoja de vida. |
+| **Educador (Teatro)** | `educador.teatro@lucytejada.gov.co` | No | Mismos permisos académicos restringidos a sus grupos asignados de Teatro. |
+| **Acudiente** | `acudiente@ejemplo.com` | No | Gestiona registro, matrícula, hoja de vida académica y comunicaciones únicamente de los menores de 18 años vinculados a su cuenta (`Sofía Londoño`). |
+| **Estudiante (>18)** | `estudiante.adulto@ejemplo.com` | No | Gestiona su propio acceso, solicita su matrícula en grupos elegibles y consulta su hoja de vida académica (`Mateo Ospina`). |
 
-## Arquitectura
+### ¿Cómo ingresar con los usuarios que requieren MFA (TI y Administrativo)?
 
+Por seguridad, los roles **Representante de TI** y **Personal Administrativo** tienen activado el segundo factor de autenticación (**TOTP de 6 dígitos**). Al ingresar correo y contraseña, el sistema solicitará un código temporal de 6 dígitos que cambia cada 30 segundos:
+
+- **Llave secreta Base32 de TI (`ti@lucytejada.gov.co`):** `JBSWY3DPEHPK3PXP`
+- **Llave secreta Base32 de Admin (`admin@lucytejada.gov.co`):** `JBSWY3DPEHPK3PXQ`
+
+Puedes registrar esas llaves en Google Authenticator o generar el código válido del momento en una segunda terminal de PowerShell ejecutando:
+
+```powershell
+# Generar código TOTP actual para Representante de TI:
+node -e "import('./api/src/services/mfa.js').then(m => console.log('Código TI:', m.generarCodigoTOTP('JBSWY3DPEHPK3PXP')))"
+
+# Generar código TOTP actual para Personal Administrativo:
+node -e "import('./api/src/services/mfa.js').then(m => console.log('Código Admin:', m.generarCodigoTOTP('JBSWY3DPEHPK3PXQ')))"
 ```
-Navegador (React + Vite)  →  API REST (Express)  →  SQLite
+
+---
+
+## Arquitectura y Patrones Implementados
+
+```text
+Navegador (React 18 + Vite)  →  API REST (Node.js + Express)  →  SQLite (node:sqlite WAL)
 ```
 
+```text
+GEA_Lucy_Tejada/
+├── api/
+│   ├── src/
+│   │   ├── db/            # schema.sql (con triggers append-only), index.js y seed.js
+│   │   ├── jobs/          # outboxWorker.js (reintentos SMTP) y recordatoriosJob.js (24h antes)
+│   │   ├── middleware/    # auth.js (RBAC, validación de propiedad de recurso, MFA y auditoría 403)
+│   │   ├── observers/     # PublicadorEventos, ObservadorMatricula y ObservadorSeguimiento
+│   │   ├── repositories/  # MatriculaRepository.js (transacciones BEGIN IMMEDIATE)
+│   │   ├── routes/        # auth, usuarios, privacidad, periodos, matriculas, sesiones, asistencia, evaluaciones, observaciones, mi, dashboard, reportes, migracion
+│   │   ├── services/      # matriculas, ValidadorMatricula, mfa, passwords, notificaciones, reportesExport, migracion, auditoria
+│   │   └── strategies/    # PoliticaSolicitanteMatricula, PoliticaAdulto y PoliticaMenorConAcudiente
+│   └── tests/             # Pruebas automatizadas de seguridad, cupos, ausencias y migración
+└── web/
+    └── src/
+        ├── api/           # Cliente HTTP fetch con manejo de JWT y descarga de archivos
+        ├── auth/          # Contexto de sesión y control de cambio obligatorio de clave
+        ├── components/    # Layout y MapaZonasWCAG.jsx (mapa interactivo + tabla accesible WCAG 2.1 AA)
+        └── pages/         # Login (con MFA), Dashboard (6 paneles), Matrículas, GrupoDetalle, MiAcadémico, HojaDeVida, Periodos, Reportes, Migración y Privacidad
 ```
-api/   Express + better-sqlite3
-  src/routes/      una ruta por módulo (permisos por rol en cada ruta)
-  src/services/    reglas de negocio: cupos, solapamiento, estados, CSV, evidencia
-  src/db/          schema.sql, seed.js y datos de demostración
-  tests/           pruebas de reglas críticas y de aceptación (20 criterios)
-web/   React 18 + React Router + Recharts
-docs/  diseño, plan y guion de demostración
-```
 
-Reglas clave:
+### Reglas de Negocio y Tácticas Arquitectónicas Clave
 
-- **Cupo:** matricular y contar cupos ocurre en una transacción; no hay sobrecupo ni matrículas duplicadas.
-- **Reservas:** un escenario no puede tener dos reservas aprobadas superpuestas. Se valida al aprobar (transacción inmediata) y, como última defensa, con un *trigger* de la base. Los periodos son `[inicio, fin)`: terminar justo cuando empieza otra reserva no es conflicto.
-- **Mantenimiento:** `Pendiente → En revisión → Asignada/Remitida → En proceso → Finalizada`. Remitir solo registra el destino; no hay comunicación automática con la otra dependencia.
-- **Seguridad:** contraseñas con bcrypt, sesión con JWT (8 h), permisos por rol verificados en el servidor, bitácora de accesos y acciones, validación de archivos adjuntos (tipo, firma y tamaño máx. 5 MB) servidos solo a usuarios autorizados.
+- **Patrón Strategy (Matrículas):** `MatriculaService` selecciona dinámicamente `PoliticaAdulto` (titularidad propia para mayores o iguales a 18 años) o `PoliticaMenorConAcudiente` (vínculo activo con acudiente responsable para menores de 18 años), soportando también matrícula asistida por personal administrativo.
+- **Control Atómico de Cupos (ACID):** La validación y reserva del cupo se ejecuta dentro de una transacción `BEGIN IMMEDIATE` en SQLite con actualización condicionada (`WHERE cupos_ocupados < cupos`), garantizando **0 sobrecupos** y máximo 1 matrícula activa por estudiante y periodo.
+- **Asistencia y Pérdida de Cupo:** Solo se admiten estados `Presente` y `Ausente`. Las sesiones `cancelada` se excluyen de los porcentajes y del conteo de fallas. Al alcanzar el límite configurado en el periodo (`max_ausencias_perdida_cupo`), el sistema aplica automáticamente el estado `perdida_cupo` y libera el cupo.
+- **Patrón Observer + Outbox SMTP:** Los eventos académicos (`MATRICULA_CONFIRMADA`, `PERDIDA_CUPO`, `CAMBIO_HORARIO`, `EVALUACION_REGISTRADA`) persisten notificaciones en la tabla `outbox_notificaciones` dentro de la misma transacción. Un trabajador asíncrono despacha los correos con reintentos exponenciales; si el destinatario es menor de edad, el envío se dirige exclusivamente al correo de su acudiente.
+- **Dashboard de 6 Paneles y Accesibilidad WCAG 2.1 AA:** Incluye indicadores de Matrícula, Distribución Geográfica (agregada por barrio/zona sin exponer domicilios individuales + conmutador a tabla accesible para lectores de pantalla), Asistencia, Desempeño (escala 1–3 excluyendo sin evaluar), Programas y Permanencia/Deserción.
+- **Reportes Exportables y Migración con Staging:** Exportación filtrada en **CSV, XLSX y PDF** contando participantes únicos. La migración histórica carga lotes CSV en `migracion_staging`, depura y concilia a producción sin migrar contraseñas anteriores (asignando clave temporal).
+- **Auditoría Append-Only y Ley 1581 de 2012:** La tabla `auditoria` está protegida mediante triggers SQLite (`BEFORE UPDATE` y `BEFORE DELETE` con `ABORT`) para garantizar inmutabilidad, y los avisos de privacidad están versionados en base de datos.
 
-## Decisiones y alcance
+---
 
-Fuera del prototipo (según el documento de Visión y Alcance): app móvil nativa, pasarela de pagos, facturación, firma electrónica, contratos automáticos, integraciones con SECOP o sistemas de la Alcaldía, contabilidad, inventarios, mantenimiento predictivo, IoT e IA. Pagos y contratos solo podrían registrarse como referencia o estado.
+## Variables de Entorno (Opcionales)
 
-Simplificaciones del prototipo:
-
-- No se envían correos: la clave temporal se muestra **una sola vez** al personal que crea la cuenta y debe cambiarse al primer ingreso. Las notificaciones automáticas quedan fuera.
-- El autoregistro público (`/registro`, enlazado desde el inicio de sesión) solo crea cuentas de *solicitante de escenario*.
-- Los estudiantes y educadores se crean desde sus secciones (con su perfil), no desde *Usuarios*; su rol no se puede cambiar después.
-- Los reportes se exportan en **CSV** (abre en Excel). PDF y Excel nativo quedan como mejora.
-- La escala de evaluación cualitativa es Inicial / En proceso / Logrado / Destacado sobre cuatro indicadores sembrados (Compromiso, Técnica, Participación, Progreso).
-- La tarifa de cada escenario es solo informativa.
-
-## Recomendaciones para un uso real (no incluidas en el prototipo)
-
-Autenticación de dos factores, HTTPS/TLS, respaldos automáticos y plan de recuperación, entorno de pruebas previo a producción, límite de intentos de inicio de sesión, almacenamiento de archivos fuera del servidor de la aplicación, secreto JWT por variable de entorno (`JWT_SECRET`), pruebas de carga para 200 usuarios concurrentes y cumplimiento formal de la Ley 1581 de 2012.
-
-## Variables de entorno (opcionales)
-
-| Variable | Por defecto | Uso |
-|---|---|---|
-| `PORT` | `3001` | Puerto de la API |
-| `DB_PATH` | `api/data/lucytejada.db` | Ruta de la base SQLite |
-| `JWT_SECRET` | aleatorio en cada arranque | Firma de las sesiones. Sin definirla, las sesiones se cierran al reiniciar el servidor; defínela para que persistan |
+| Variable | Valor por defecto | Descripción |
+| :--- | :--- | :--- |
+| `PORT` | `3000` | Puerto HTTP donde escucha el servidor Express y sirve la app React |
+| `DB_PATH` | `api/gea.sqlite` | Ruta del archivo de base de datos SQLite |
+| `JWT_SECRET` | `gea-lucy-tejada-secret-2026` | Clave secreta para firmar los tokens JWT |
+| `SMTP_HOST` | *(simulado JSON)* | Servidor SMTP real para el envío de notificaciones desde el Outbox |
+| `SMTP_PORT` | `587` | Puerto del servidor SMTP |
+| `SMTP_USER` / `SMTP_PASS` | *(vacío)* | Credenciales de autenticación SMTP |
