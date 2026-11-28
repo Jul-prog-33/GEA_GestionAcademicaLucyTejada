@@ -1,0 +1,25 @@
+export const ETIQUETA_ROL = {
+  estudiante: 'Estudiante (>18)',
+  acudiente: 'Acudiente',
+  educador: 'Educador',
+  administrativo: 'Personal Administrativo',
+  ti: 'Representante de TI',
+  direccion: 'Dirección'
+};
+
+export const MENU_ITEMS = [
+  { path: '/dashboard', label: 'Dashboard', roles: ['administrativo', 'direccion', 'ti'] },
+  { path: '/mi-academico', label: 'Mi Información Académica', roles: ['estudiante', 'acudiente'] },
+  { path: '/matriculas', label: 'Matrículas', roles: ['estudiante', 'acudiente', 'administrativo'] },
+  { path: '/periodos', label: 'Periodos', roles: ['administrativo', 'ti'] },
+  { path: '/grupos/1', label: 'Seguimiento de Grupo', roles: ['educador', 'administrativo'] },
+  { path: '/reportes', label: 'Reportes', roles: ['administrativo', 'direccion', 'ti'] },
+  { path: '/migracion', label: 'Migración Histórica', roles: ['ti', 'administrativo'] },
+  { path: '/privacidad', label: 'Privacidad (Ley 1581)', roles: ['estudiante', 'acudiente', 'educador', 'administrativo', 'ti', 'direccion'] }
+];
+
+export function obtenerMenuPorRol(rol) {
+  return MENU_ITEMS.filter((item) => item.roles.includes(rol));
+}
+
+export const menuPorRol = obtenerMenuPorRol;

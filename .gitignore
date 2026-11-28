@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.superpowers/
+api/data/
+api/uploads/
+*.log
+.env
