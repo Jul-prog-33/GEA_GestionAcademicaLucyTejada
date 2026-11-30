@@ -76,7 +76,7 @@ npm test
 npm run build
 ```
 
-The k6 scenario covers 200 fictional users, 800 historical enrollments, 180 pre-existing current enrollments, dashboard reads, 20 contenders for 10 seats, and four asynchronous downloads. It measures report completion from submission until availability. The four-second p95 thresholds apply separately to HTTP and completion latency. Run the load seed against a disposable demo database with the demo seed already applied.
+The k6 scenario covers 200 fictional users, 800 historical enrollments, 180 pre-existing current enrollments, dashboard reads, 20 contenders for 10 seats, and four asynchronous downloads across Dirección aggregate reports and educator reports for an assigned group. It measures report completion from submission until availability. The four-second p95 thresholds apply separately to HTTP and completion latency. Run the load seed against a disposable demo database with the demo seed already applied.
 
 ```sh
 docker compose exec -T api node api/src/db/seed-load.js
