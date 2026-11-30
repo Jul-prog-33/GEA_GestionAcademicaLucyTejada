@@ -1309,6 +1309,46 @@
         }
       }
     },
+    "/mi/estudiantes/{estudianteId}/sesiones": {
+      "get": {
+        "operationId": "get_mi_estudiantes_sesiones",
+        "tags": ["mi"],
+        "summary": "List upcoming sessions for an owned or represented student",
+        "description": "Lists scheduled sessions for active enrollments in the next seven days, using the America/Bogota calendar.",
+        "x-roles": ["estudiante", "acudiente"],
+        "parameters": [
+          {"name": "estudianteId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "fecha", "hora_inicio", "hora_fin", "grupo_codigo", "salon", "programa_nombre"],
+                    "properties": {
+                      "id": {"type": "integer"},
+                      "fecha": {"type": "string", "format": "date"},
+                      "hora_inicio": {"type": "string"},
+                      "hora_fin": {"type": "string"},
+                      "grupo_codigo": {"type": "string"},
+                      "salon": {"type": "string"},
+                      "programa_nombre": {"type": "string"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error400InvalidInput"},
+          "401": {"$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"},
+          "403": {"$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"}
+        }
+      }
+    },
     "/mi/hoja-vida/{estudianteId}": {
       "get": {
         "operationId": "get_mi_hoja_vida_estudianteId",

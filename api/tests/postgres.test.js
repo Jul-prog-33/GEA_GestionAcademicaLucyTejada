@@ -492,6 +492,12 @@ describe('Guardian ownership and protected invitations', () => {
     expect(mensaje.rows[0].cuerpo).not.toContain(token);
     expect((await request(app).post('/api/auth/activar').send({token})).status).toBe(200);
     const otroToken=bearer((await login(otroCorreo)).body.token);
+    const proximas = '/api/mi/estudiantes/' + id + '/sesiones';
+    const agenda = await request(app).get(proximas).set('Authorization', guardian);
+    expect(agenda.status).toBe(200);
+    expect(agenda.body).toEqual([]);
+    expect((await request(app).get(proximas).set('Authorization', otroToken)).status).toBe(403);
+    expect((await request(app).get(proximas)).status).toBe(401);
     expect((await editar(otroToken,{telefono:'3110000001'})).status).toBe(403);
     expect((await editar(guardian,{acudiente_id:99})).status).toBe(400);
     expect((await editar(guardian,{telefono:'3110000001'})).status).toBe(200);

@@ -130,6 +130,24 @@ router.get('/estudiantes', autenticar, consultarHistorial, asynchronous(async (r
   return res.json(await db.all('SELECT * FROM estudiantes ORDER BY id DESC LIMIT 100'));
 }));
 
+router.get('/estudiantes/:estudianteId/sesiones', autenticar, miPerfil,
+  verificarPropiedadEstudiante(req => req.params.estudianteId), asynchronous(async (req, res) => {
+    const estudianteId = Number(req.params.estudianteId);
+    const sesiones = await db.all(`
+      SELECT s.id, s.fecha, to_char(s.hora_inicio, 'HH24:MI') AS hora_inicio,
+        to_char(s.hora_fin, 'HH24:MI') AS hora_fin, g.codigo AS grupo_codigo, g.salon,
+        p.nombre AS programa_nombre
+      FROM sesiones s JOIN grupos g ON g.id = s.grupo_id JOIN programas p ON p.id = g.programa_id
+      WHERE s.estado = 'programada' AND g.activo = 1
+        AND s.fecha + s.hora_inicio >= (now() AT TIME ZONE 'America/Bogota')
+        AND s.fecha + s.hora_inicio < (now() AT TIME ZONE 'America/Bogota') + interval '7 days'
+        AND EXISTS (SELECT 1 FROM matriculas m
+          WHERE m.estudiante_id = $1 AND m.grupo_id = s.grupo_id AND m.estado = 'activa')
+      ORDER BY s.fecha, s.hora_inicio, s.id LIMIT 100
+    `, estudianteId);
+    res.json(sesiones);
+  }));
+
 router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificarPropiedadEstudiante((req) => req.params.estudianteId), asynchronous(async (req, res) => {
   const estudianteId = Number(req.params.estudianteId);
   const estudiante = await db.one('SELECT * FROM estudiantes WHERE id = $1', estudianteId);
