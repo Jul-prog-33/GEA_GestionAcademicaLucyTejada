@@ -16,7 +16,7 @@ const datos = {
 async function montar(u, rest = {}, confirmar = datos['Confirmar contraseña']) {
   const { llamadas } = simularFetch({ 'GET /api/privacidad/vigente': politica, ...rest });
   render(<MemoryRouter><Registro /></MemoryRouter>);
-  for (const [label, value] of Object.entries({ ...datos, "Confirmar contrase?a": confirmar })) {
+  for (const [label, value] of Object.entries({ ...datos, "Confirmar contraseña": confirmar })) {
     const el = screen.getByLabelText(label, { exact: true });
     if (el.tagName === "SELECT") await u.selectOptions(el, value);
     else await u.type(el, value);
