@@ -1,0 +1,408 @@
+{
+  "engine": "Chromium with React 18.2.0 local render harness",
+  "pages": [
+    {
+      "name": "01-login",
+      "path": "/login",
+      "overflow": false,
+      "length": 632
+    },
+    {
+      "name": "02-registro",
+      "path": "/registro",
+      "overflow": false,
+      "length": 837
+    },
+    {
+      "name": "03-recuperacion",
+      "path": "/recuperar",
+      "overflow": false,
+      "length": 532
+    },
+    {
+      "name": "04-restablecer",
+      "path": "/restablecer",
+      "overflow": false,
+      "length": 559
+    },
+    {
+      "name": "05-activacion",
+      "path": "/activar",
+      "overflow": false,
+      "length": 564
+    },
+    {
+      "name": "06-mfa",
+      "path": "/mfa",
+      "overflow": false,
+      "length": 587
+    },
+    {
+      "name": "07-configurar-mfa",
+      "path": "/mfa-config",
+      "overflow": false,
+      "length": 663
+    },
+    {
+      "name": "08-recuperacion-mfa",
+      "path": "/mfa-recuperar",
+      "overflow": false,
+      "length": 530
+    },
+    {
+      "name": "09-cambiar-clave",
+      "path": "/cambiar-clave",
+      "overflow": false,
+      "length": 552
+    },
+    {
+      "name": "10-panel-administrativo",
+      "path": "/administrativo/dashboard",
+      "overflow": false,
+      "length": 1780
+    },
+    {
+      "name": "11-estudiantes",
+      "path": "/administrativo/estudiantes",
+      "overflow": false,
+      "length": 1259
+    },
+    {
+      "name": "12-acudientes",
+      "path": "/administrativo/acudientes",
+      "overflow": false,
+      "length": 1022
+    },
+    {
+      "name": "13-educadores",
+      "path": "/administrativo/educadores",
+      "overflow": false,
+      "length": 989
+    },
+    {
+      "name": "14-matriculas",
+      "path": "/administrativo/matriculas",
+      "overflow": false,
+      "length": 1265
+    },
+    {
+      "name": "15-programas",
+      "path": "/administrativo/programas",
+      "overflow": false,
+      "length": 1160
+    },
+    {
+      "name": "16-grupos",
+      "path": "/administrativo/grupos",
+      "overflow": false,
+      "length": 1399
+    },
+    {
+      "name": "17-periodos",
+      "path": "/administrativo/periodos",
+      "overflow": false,
+      "length": 1065
+    },
+    {
+      "name": "18-salones",
+      "path": "/administrativo/salones",
+      "overflow": false,
+      "length": 965
+    },
+    {
+      "name": "19-detalle-grupo",
+      "path": "/administrativo/detalle-grupo",
+      "overflow": false,
+      "length": 977
+    },
+    {
+      "name": "20-reportes-operacionales",
+      "path": "/administrativo/reportes",
+      "overflow": false,
+      "length": 1392
+    },
+    {
+      "name": "21-migracion",
+      "path": "/ti/migracion",
+      "overflow": false,
+      "length": 1106
+    },
+    {
+      "name": "22-panel-direccion",
+      "path": "/direccion/dashboard",
+      "overflow": false,
+      "length": 1647
+    },
+    {
+      "name": "23-reportes-estrategicos",
+      "path": "/direccion/reportes",
+      "overflow": false,
+      "length": 1273
+    },
+    {
+      "name": "24-inicio-educador",
+      "path": "/educador/inicio",
+      "overflow": false,
+      "length": 976
+    },
+    {
+      "name": "25-grupos-educador",
+      "path": "/educador/grupos",
+      "overflow": false,
+      "length": 845
+    },
+    {
+      "name": "26-sesiones",
+      "path": "/educador/sesiones",
+      "overflow": false,
+      "length": 956
+    },
+    {
+      "name": "27-asistencia",
+      "path": "/educador/asistencia",
+      "overflow": false,
+      "length": 1060
+    },
+    {
+      "name": "28-evaluacion",
+      "path": "/educador/evaluaciones",
+      "overflow": false,
+      "length": 902
+    },
+    {
+      "name": "29-observaciones",
+      "path": "/educador/observaciones",
+      "overflow": false,
+      "length": 918
+    },
+    {
+      "name": "30-inicio-estudiante",
+      "path": "/estudiante/inicio",
+      "overflow": false,
+      "length": 915
+    },
+    {
+      "name": "31-oferta-academica",
+      "path": "/estudiante/oferta",
+      "overflow": false,
+      "length": 1308
+    },
+    {
+      "name": "32-hoja-de-vida",
+      "path": "/estudiante/historial",
+      "overflow": false,
+      "length": 1112
+    },
+    {
+      "name": "33-inicio-acudiente",
+      "path": "/acudiente/inicio",
+      "overflow": false,
+      "length": 955
+    },
+    {
+      "name": "34-menores",
+      "path": "/acudiente/menores",
+      "overflow": false,
+      "length": 687
+    },
+    {
+      "name": "35-hoja-de-vida-menor",
+      "path": "/acudiente/historial",
+      "overflow": false,
+      "length": 1163
+    },
+    {
+      "name": "36-inicio-ti",
+      "path": "/ti/inicio",
+      "overflow": false,
+      "length": 841
+    },
+    {
+      "name": "37-usuarios",
+      "path": "/ti/usuarios",
+      "overflow": false,
+      "length": 1069
+    },
+    {
+      "name": "38-auditoria",
+      "path": "/ti/auditoria",
+      "overflow": false,
+      "length": 1003
+    },
+    {
+      "name": "39-notificaciones",
+      "path": "/ti/notificaciones",
+      "overflow": false,
+      "length": 913
+    },
+    {
+      "name": "40-privacidad",
+      "path": "/ti/privacidad",
+      "overflow": false,
+      "length": 1215
+    },
+    {
+      "name": "41-perfil",
+      "path": "/estudiante/perfil",
+      "overflow": false,
+      "length": 805
+    },
+    {
+      "name": "42-form-estudiante",
+      "path": "/administrativo/estudiantes?modal=estudiante",
+      "overflow": false,
+      "length": 1641
+    },
+    {
+      "name": "43-form-acudiente",
+      "path": "/administrativo/acudientes?modal=acudiente",
+      "overflow": false,
+      "length": 1255
+    },
+    {
+      "name": "44-form-educador",
+      "path": "/administrativo/educadores?modal=educador",
+      "overflow": false,
+      "length": 1228
+    },
+    {
+      "name": "45-form-matricula",
+      "path": "/administrativo/matriculas?modal=matricula",
+      "overflow": false,
+      "length": 1726
+    },
+    {
+      "name": "46-form-grupo",
+      "path": "/administrativo/grupos?modal=grupo",
+      "overflow": false,
+      "length": 2012
+    },
+    {
+      "name": "47-form-programa",
+      "path": "/administrativo/programas?modal=programa",
+      "overflow": false,
+      "length": 1260
+    },
+    {
+      "name": "48-form-periodo",
+      "path": "/administrativo/periodos?modal=periodo",
+      "overflow": false,
+      "length": 1237
+    },
+    {
+      "name": "49-form-salon",
+      "path": "/administrativo/salones?modal=salon",
+      "overflow": false,
+      "length": 1042
+    },
+    {
+      "name": "50-form-menor",
+      "path": "/acudiente/menores?modal=menor",
+      "overflow": false,
+      "length": 1025
+    },
+    {
+      "name": "51-form-usuario",
+      "path": "/ti/usuarios?modal=usuario",
+      "overflow": false,
+      "length": 1320
+    },
+    {
+      "name": "52-form-sesion",
+      "path": "/educador/sesiones?modal=sesion",
+      "overflow": false,
+      "length": 1113
+    },
+    {
+      "name": "53-form-reprogramacion",
+      "path": "/educador/sesiones?modal=reprogramar",
+      "overflow": false,
+      "length": 1060
+    },
+    {
+      "name": "54-form-cancelacion",
+      "path": "/educador/sesiones?modal=cancelar",
+      "overflow": false,
+      "length": 1040
+    },
+    {
+      "name": "55-form-retiro",
+      "path": "/administrativo/matriculas?modal=retiro",
+      "overflow": false,
+      "length": 1435
+    },
+    {
+      "name": "56-form-observacion",
+      "path": "/educador/observaciones?modal=observacion",
+      "overflow": false,
+      "length": 1206
+    },
+    {
+      "name": "57-form-politica",
+      "path": "/ti/privacidad?modal=privacidad",
+      "overflow": false,
+      "length": 1409
+    },
+    {
+      "name": "58-form-conciliacion",
+      "path": "/ti/migracion?modal=conciliacion",
+      "overflow": false,
+      "length": 1405
+    },
+    {
+      "name": "64-cargando",
+      "path": "/administrativo/estudiantes?estado=cargando",
+      "overflow": false,
+      "length": 581
+    },
+    {
+      "name": "65-error",
+      "path": "/administrativo/estudiantes?estado=error",
+      "overflow": false,
+      "length": 650
+    },
+    {
+      "name": "66-vacio",
+      "path": "/administrativo/estudiantes?estado=vacio",
+      "overflow": false,
+      "length": 630
+    },
+    {
+      "name": "67-denegado",
+      "path": "/administrativo/estudiantes?estado=denegado",
+      "overflow": false,
+      "length": 651
+    },
+    {
+      "name": "59-movil-login",
+      "path": "/login",
+      "overflow": false,
+      "length": 421
+    },
+    {
+      "name": "60-movil-dashboard",
+      "path": "/administrativo/dashboard",
+      "overflow": false,
+      "length": 1732
+    },
+    {
+      "name": "61-movil-asistencia",
+      "path": "/educador/asistencia",
+      "overflow": false,
+      "length": 1023
+    },
+    {
+      "name": "62-movil-oferta",
+      "path": "/estudiante/oferta",
+      "overflow": false,
+      "length": 1265
+    },
+    {
+      "name": "63-movil-menu",
+      "path": "/administrativo/dashboard",
+      "overflow": false,
+      "length": 1732
+    }
+  ],
+  "page_errors": []
+}

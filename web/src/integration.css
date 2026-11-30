@@ -1,0 +1,6 @@
+.nav-item { text-decoration: none; }
+.main-shell, .content { min-width: 0; }
+.content .container { width: auto; max-width: none; margin: 0; padding: 0; }
+.content .panel-card { border: 1px solid var(--line); border-radius: var(--radius); }
+.content .table-scroll { overflow-x: auto; }
+.content .table-scroll table { width: 100%; }

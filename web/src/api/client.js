@@ -9,7 +9,7 @@ export function setToken(token) {
   else sessionStorage.removeItem('gea_token');
 }
 
-export async function apiFetch(path, { method = 'GET', body, headers = {}, isFormData = false } = {}) {
+export async function apiFetch(path, { method = 'GET', body, headers = {}, isFormData = false, signal } = {}) {
   const token = getToken();
   const finalHeaders = { ...headers };
   if (token) finalHeaders.Authorization = `Bearer ${token}`;
@@ -19,6 +19,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, isFor
 
   const res = await fetch(`${API_BASE}${path}`, {
     method,
+    signal,
     headers: finalHeaders,
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body)
   });
@@ -29,6 +30,9 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, isFor
       payload = await res.json();
     } catch {
       payload = { error: `Error HTTP ${res.status}` };
+    }
+    if (res.status === 401 && token && token === getToken() && !path.startsWith("/auth/")) {
+      window.dispatchEvent(new Event("gea:sesion-expirada"));
     }
     const err = new Error(payload.error || 'Error en la solicitud');
     err.status = res.status;

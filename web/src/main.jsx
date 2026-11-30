@@ -21,6 +21,8 @@ import Programas from './pages/Programas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import MisGrupos from './pages/MisGrupos.jsx';
 import './styles.css';
+import './design.css';
+import './integration.css';
 
 function RutaProtegida({ roles, children }) {
   return <RequireRole roles={roles}><Layout>{children}</Layout></RequireRole>;
