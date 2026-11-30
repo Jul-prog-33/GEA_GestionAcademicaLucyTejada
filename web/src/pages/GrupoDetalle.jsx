@@ -4,6 +4,8 @@ import { apiFetch } from '../api/client.js';
 
 export default function GrupoDetalle() {
   const { grupoId } = useParams();
+  const [matriculas, setMatriculas] = useState([]);
+  const [asistenciaActual,setAsistenciaActual] = useState(null);
   const [sesiones, setSesiones] = useState([]);
   const [fecha, setFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('15:00');
@@ -26,7 +28,19 @@ export default function GrupoDetalle() {
 
   useEffect(() => {
     cargarSesiones().catch((err) => setError(err.message));
+    apiFetch('/grupos/'+grupoId+'/estudiantes?limite=100').then(setMatriculas).catch(err => setError(err.message));
   }, [grupoId]);
+
+  useEffect(() => {
+    setAsistEstId('');
+    setAsistenciaActual(null);
+    if (!asistSesionId) return;
+    let vigente=true;
+    apiFetch('/asistencia/sesion/'+asistSesionId)
+      .then(data => { if (vigente) setAsistenciaActual(data); })
+      .catch(err => { if (vigente) setError(err.message); });
+    return () => { vigente=false; };
+  },[asistSesionId]);
 
   async function crearSesion(e) {
     e.preventDefault();
@@ -63,6 +77,7 @@ export default function GrupoDetalle() {
         method: 'POST',
         body: { registros: [{ estudianteId: Number(asistEstId), estado: asistEstado }] }
       });
+      setAsistenciaActual(res);
       setMensaje(
         res.perdidasCupo?.length
           ? 'Asistencia registrada. Se aplicó pérdida de cupo por acumulación de ausencias.'
@@ -131,9 +146,16 @@ export default function GrupoDetalle() {
 
       <section className="panel-card">
         <h2>Registrar Asistencia (Presente / Ausente)</h2>
+        {asistenciaActual && <p>{asistenciaActual.registrados} de {asistenciaActual.elegibles} asistencias registradas</p>}
         <form onSubmit={registrarAsistencia} className="inline-form">
-          <input type="number" placeholder="ID Sesión" required value={asistSesionId} onChange={(e) => setAsistSesionId(e.target.value)} />
-          <input type="number" placeholder="ID Estudiante" required value={asistEstId} onChange={(e) => setAsistEstId(e.target.value)} />
+          <select aria-label="Sesión" required value={asistSesionId} onChange={e => setAsistSesionId(e.target.value)}>
+            <option value="">Seleccione</option>
+            {sesiones.filter(s => s.estado !== 'cancelada').map(row => <option key={row.id} value={row.id}>{row.fecha} · {row.hora_inicio}</option>)}
+          </select>
+          <select aria-label="Estudiante en la sesión" required value={asistEstId} onChange={e => setAsistEstId(e.target.value)}>
+            <option value="">Seleccione</option>
+            {(asistenciaActual?.estudiantes ?? []).map(row => <option key={row.estudiante_id} value={row.estudiante_id}>{row.nombres} {row.apellidos} · {row.estado ?? "Sin registrar"}</option>)}
+          </select>
           <select value={asistEstado} onChange={(e) => setAsistEstado(e.target.value)}>
             <option value="Presente">Presente</option>
             <option value="Ausente">Ausente</option>
@@ -145,7 +167,10 @@ export default function GrupoDetalle() {
       <section className="panel-card">
         <h2>Evaluación por Periodo (Bajo=1, Intermedio=2, Alto=3)</h2>
         <form onSubmit={registrarEvaluacion} className="inline-form">
-          <input type="number" placeholder="ID Matrícula" required value={evalMatId} onChange={(e) => setEvalMatId(e.target.value)} />
+          <select aria-label="Matrícula para evaluación" required value={evalMatId} onChange={e => setEvalMatId(e.target.value)}>
+            <option value="">Seleccione</option>
+            {matriculas.map(row => <option key={row.matricula_id} value={row.matricula_id}>{row.nombres} {row.apellidos} · {row.estado}</option>)}
+          </select>
           <select value={evalNivel} onChange={(e) => setEvalNivel(e.target.value)}>
             <option value="Bajo">Bajo (1)</option>
             <option value="Intermedio">Intermedio (2)</option>
@@ -159,7 +184,10 @@ export default function GrupoDetalle() {
       <section className="panel-card">
         <h2>Observación Fechada en Hoja de Vida</h2>
         <form onSubmit={registrarObservacion}>
-          <input type="number" placeholder="ID Estudiante" required value={obsEstId} onChange={(e) => setObsEstId(e.target.value)} />
+          <select aria-label="Estudiante para observación" required value={obsEstId} onChange={e => setObsEstId(e.target.value)}>
+            <option value="">Seleccione</option>
+            {matriculas.map(row => <option key={row.estudiante_id} value={row.estudiante_id}>{row.nombres} {row.apellidos}</option>)}
+          </select>
           <textarea placeholder="Observación pedagógica..." required value={obsTexto} onChange={(e) => setObsTexto(e.target.value)} />
           <button type="submit">Agregar observación</button>
         </form>

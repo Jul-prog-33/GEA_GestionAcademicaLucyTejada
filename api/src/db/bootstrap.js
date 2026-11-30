@@ -19,12 +19,14 @@ const pool = crearConexion();
 try {
   await conConexion(pool, () => db.transaction(async () => {
     await db.run('SELECT pg_advisory_xact_lock(731043)');
-    if (await db.one("SELECT id FROM usuarios WHERE rol = 'ti' LIMIT 1")) throw new Error('A TI account already exists');
+    await db.run('SELECT pg_advisory_xact_lock(731040)');
+    const recuperar=process.argv.includes('--recuperar');
+    if (!recuperar && await db.one("SELECT id FROM usuarios WHERE rol = 'ti' LIMIT 1")) throw new Error('A TI account already exists');
     const usuario = await db.one(
       "INSERT INTO usuarios (correo,password_hash,nombres,apellidos,rol,verificado_en,debe_cambiar_clave) VALUES ($1,$2,$3,$4,'ti',now(),1) RETURNING id",
       cuenta.correo, password, cuenta.nombres, cuenta.apellidos
     );
-    await registrarAuditoria({ usuarioId: usuario.id, rol: 'ti', accion: 'CUENTA_INICIAL_TI', recurso: 'usuario', recursoId: usuario.id });
+    await registrarAuditoria({ usuarioId: usuario.id, rol: 'ti', accion: recuperar ? 'RECUPERACION_OPERATIVA_TI' : 'CUENTA_INICIAL_TI', recurso: 'usuario', recursoId: usuario.id });
   }));
   console.log(JSON.stringify({ event: 'bootstrap_completed' }));
 } finally {

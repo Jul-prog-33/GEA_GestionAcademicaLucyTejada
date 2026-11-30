@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch, descargarArchivo } from '../api/client.js';
 
 export default function Reportes() {
+  const [periodos,setPeriodos] = useState([]);
   const [filtros, setFiltros] = useState({ periodoId: '', genero: '', barrioZona: '' });
   const [resultado, setResultado] = useState({ resumen: { totalRegistros: 0, participantesUnicos: 0 }, filas: [] });
   const [error, setError] = useState('');
@@ -48,6 +49,7 @@ export default function Reportes() {
 
   useEffect(() => {
     consultar();
+    apiFetch("/periodos").then(setPeriodos).catch(err => setError(err.message));
   }, []);
 
   return (
@@ -56,7 +58,10 @@ export default function Reportes() {
       {error && <div role="alert" className="alert-error">{error}</div>}
 
       <div className="panel-card inline-form">
-        <input placeholder="ID Periodo" value={filtros.periodoId} onChange={(e) => setFiltros({ ...filtros, periodoId: e.target.value })} />
+        <select aria-label="Periodo" value={filtros.periodoId} onChange={e => setFiltros({ ...filtros, periodoId:e.target.value })}>
+          <option value="">Todos los periodos</option>
+          {periodos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
         <select value={filtros.genero} onChange={(e) => setFiltros({ ...filtros, genero: e.target.value })}>
           <option value="">Todos los géneros</option>
           <option value="Femenino">Femenino</option>
@@ -77,6 +82,12 @@ export default function Reportes() {
         Participantes únicos: <strong>{resultado.resumen.participantesUnicos}</strong>
       </p>
 
+      {resultado.tipo==='agregado' ? (
+        <table>
+          <thead><tr><th>Panel</th><th>Indicadores</th></tr></thead>
+          <tbody>{resultado.filas.map((f,index) => <tr key={index}><td>{f.panel}</td><td>{f.indicadores}</td></tr>)}</tbody>
+        </table>
+      ) : (
       <table>
         <thead>
           <tr>
@@ -103,6 +114,7 @@ export default function Reportes() {
           ))}
         </tbody>
       </table>
+      )}
     </main>
   );
 }

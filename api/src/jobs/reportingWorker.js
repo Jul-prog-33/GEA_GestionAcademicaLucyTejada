@@ -21,7 +21,7 @@ function renderizar(formato, datos) {
   });
 }
 
-export async function procesarReporte(db) {
+export async function procesarReporte(db, render = renderizar) {
   await db.run(`UPDATE reportes_jobs SET estado = 'fallido', error = 'Se agotaron los intentos de generación',
     lease_id = NULL, lease_hasta = NULL, actualizado_en = now()
     WHERE estado = 'procesando' AND intentos >= 3 AND lease_hasta <= now()`);
@@ -31,11 +31,17 @@ export async function procesarReporte(db) {
     ORDER BY creado_en FOR UPDATE SKIP LOCKED LIMIT 1
   ) UPDATE reportes_jobs j SET estado = 'procesando', lease_id = $1, lease_hasta = now() + interval '60 seconds',
     intentos = intentos + 1, actualizado_en = now() FROM candidato c WHERE j.id = c.id
-    RETURNING j.id,j.formato,j.filtros,j.tipo,j.alcance_grupo`, lease);
+    RETURNING j.id,j.formato,j.filtros,j.tipo,j.alcance_grupo,j.solicitante_id,j.rol_solicitante`, lease);
   if (!job) return false;
   let archivo;
   try {
-    archivo = await renderizar(job.formato, await consultarDatosReporte(db, job.alcance_grupo ? { ...job.filtros, grupoId:job.alcance_grupo } : job.filtros,job.tipo));
+    const autorizado=await db.one(`SELECT 1 FROM usuarios u WHERE u.id=$1 AND u.rol=$2
+      AND u.verificado_en IS NOT NULL AND u.activo=1 AND (
+        u.rol='administrativo' OR (u.rol='direccion' AND $3='agregado')
+        OR (u.rol='educador' AND EXISTS(SELECT 1 FROM grupos g WHERE g.id=$4 AND g.educador_id=u.id))
+      )`,job.solicitante_id,job.rol_solicitante,job.tipo,job.alcance_grupo);
+    if (!autorizado) throw new AppError(403,'El alcance del reporte ya no está autorizado');
+    archivo = await render(job.formato, await consultarDatosReporte(db, job.alcance_grupo ? { ...job.filtros, grupoId:job.alcance_grupo } : job.filtros,job.tipo));
     if (archivo.length > 2097152) throw new AppError(422, 'El reporte excede el tamaño permitido');
   } catch (error) {
     if (!(error instanceof AppError)) console.error(JSON.stringify({ level: 'error', service: 'reporting',

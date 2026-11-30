@@ -42,8 +42,11 @@ export async function procesarOutbox(conexion, transporter) {
           AND ($2::int IS NULL OR m.grupo_id=$2) AND ($3::int IS NULL OR m.id=$3)
           AND ($4::int IS NULL OR g.revision_agenda=$4) LIMIT 1`,
           estudianteId,payload.grupoId,payload.matriculaId,sesionId ? payload.revisionGrupo : payload.revision);
+      const estadoFinalValido=!['MATRICULA_RETIRADA','PERDIDA_CUPO'].includes(item.evento_tipo) ||
+        await conexion.one('SELECT 1 FROM matriculas WHERE id=$1 AND estado=$2',payload.matriculaId,
+          item.evento_tipo==='PERDIDA_CUPO' ? 'perdida_cupo' : 'retirada');
       const destinatarioValido=!estudianteId || await resolverCorreoResponsable({id:estudianteId},conexion)===item.destinatario_correo;
-      if (!credencialValida || !sesionValida || !matriculaActiva || !destinatarioValido) {
+      if (!credencialValida || !sesionValida || !matriculaActiva || !estadoFinalValido || !destinatarioValido) {
         await conexion.run(`UPDATE outbox_notificaciones SET estado='fallido',reintentos=$1,cuerpo='',
           lease_id=NULL,lease_hasta=NULL,ultimo_error='EVENTO_NO_VIGENTE' WHERE id=$2 AND lease_id=$3`,MAX_INTENTOS,item.id,lease);
         fallidos++;

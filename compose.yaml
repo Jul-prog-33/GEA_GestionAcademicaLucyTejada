@@ -21,6 +21,7 @@ services:
     command: ["sh", "-c", "npm run migrate -w api && node api/src/db/provision-roles.js"]
     restart: "no"
     environment:
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-gea_worker_demo}
       RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:-gea_runtime_demo}
       REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:-gea_reporting_demo}
       DATABASE_URL: postgresql://gea:${POSTGRES_PASSWORD:-gea_local_demo}@db:5432/gea
@@ -52,7 +53,7 @@ services:
     stop_grace_period: 50s
     environment:
       OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:-local-demo-outbox-key-only-for-development}
-      DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:-gea_runtime_demo}@db:5432/gea
+      DATABASE_URL: postgresql://gea_worker:${WORKER_DB_PASSWORD:-gea_worker_demo}@db:5432/gea
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-no-reply@gea.local}

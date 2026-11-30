@@ -1,7 +1,9 @@
+import { claveOutbox } from './services/cifradoOutbox.js';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { crearConexion } from './db/index.js';
 
+claveOutbox();
 const connection = crearConexion();
 connection.on('error', (error) => console.error(JSON.stringify({ level: 'error', code: error.code ?? 'POOL_ERROR' })));
 const app = createApp({

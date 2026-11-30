@@ -1,5 +1,5 @@
 // Celdas que una hoja de cálculo interpretaría como fórmula.
-const PELIGROSA = /^[=+\-@\t\r]/;
+const PELIGROSA = /^(?:[\t\r\n]|[\s\uFEFF]*[=+\-@])/u;
 
 function celda(valor) {
   if (valor === null || valor === undefined) return '';

@@ -16,25 +16,31 @@ const router = express.Router();
 const body = z.object({ registros: z.array(z.object({ estudianteId: idNumero, estado: z.enum(['Presente', 'Ausente']) }))
   .min(1).max(1000).refine(list => new Set(list.map(item => item.estudianteId)).size === list.length) });
 
-async function listaAsistencia(id) {
+async function listaAsistencia(id,usuario=null) {
  const filas=await db.all(`SELECT DISTINCT ON (e.id) e.id AS estudiante_id,e.nombres,e.apellidos,
   COALESCE(a.matricula_id,m.id) AS matricula_id,a.id AS asistencia_id,a.estado
   FROM sesiones s JOIN matriculas m ON m.grupo_id=s.grupo_id JOIN estudiantes e ON e.id=m.estudiante_id
   LEFT JOIN asistencias a ON a.sesion_id=s.id AND a.estudiante_id=e.id
+  LEFT JOIN acudientes ac ON ac.id=e.acudiente_id AND ac.activo=1
   WHERE s.id=$1 AND s.estado <> 'cancelada' AND (a.id IS NOT NULL OR (${vigenciaEnSesion}))
-  ORDER BY e.id,m.creado_en DESC,m.id DESC`,id);
+  AND ($2::text IS NULL OR ($2='estudiante' AND e.usuario_id=$3)
+    OR ($2='acudiente' AND ac.usuario_id=$3 AND e.fecha_nacimiento>current_date-interval '18 years'))
+  ORDER BY e.id,m.creado_en DESC,m.id DESC`,id,usuario?.rol,usuario?.id);
  const presentes=filas.filter(f => f.estado==='Presente').length;
  const ausentes=filas.filter(f => f.estado==='Ausente').length;
  const registrados=presentes+ausentes;
  return { estudiantes:filas,elegibles:filas.length,registrados,presentes,ausentes,
    sinRegistrar:filas.length-registrados,porcentajeAsistencia:registrados ? 100*presentes/registrados : null };
 }
-router.get('/sesion/:sesionId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR),asynchronous(async (req,res) => {
+router.get('/sesion/:sesionId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR,ROLES.ESTUDIANTE,ROLES.ACUDIENTE),asynchronous(async (req,res) => {
  const id=validar(idNumero,req.params.sesionId);
  const sesion=await db.one('SELECT id,grupo_id,fecha,hora_inicio,hora_fin,estado FROM sesiones WHERE id=$1',id);
  if (!sesion) throw new AppError(404,'Sesión no encontrada');
- await exigirGrupo(req,sesion.grupo_id);
- res.json({ sesion,...await listaAsistencia(id) });
+ const personal=[ROLES.ESTUDIANTE,ROLES.ACUDIENTE].includes(req.user.rol);
+ if (!personal) await exigirGrupo(req,sesion.grupo_id);
+ const lista=await listaAsistencia(id,personal ? req.user : null);
+ if (personal && !lista.elegibles) throw new AppError(403,'No tiene acceso a la asistencia de la sesión');
+ res.json({ sesion,...lista });
 }));
 
 router.post('/sesion/:sesionId', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {

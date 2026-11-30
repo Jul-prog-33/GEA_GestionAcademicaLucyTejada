@@ -1,3 +1,4 @@
+import { AppError } from './errors.js';
 import monitoreoRoutes from './routes/monitoreo.js';
 import express from 'express';
 import { resolve } from 'node:path';
@@ -60,7 +61,7 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   app.use(express.json({ limit: '1mb' }));
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.get('/api/ready', (_req, res, next) => {
-    connection.query('SELECT 1 FROM mfa_recuperacion LIMIT 1')
+    connection.query('SELECT rol_solicitante FROM reportes_jobs LIMIT 1')
       .then(() => res.json({ ok: true }), () => res.status(503).json({
         error: 'Base de datos no disponible',
         code: 'NOT_READY'
@@ -106,12 +107,14 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
     if (res.headersSent) return next(err);
     const conflict = err.code === '23505' || err.code === '23P01';
     const invalid = ['23503', '23514', '22P02', '22007', '22008'].includes(err.code);
-    const status = conflict ? 409 : invalid ? 400 : err.status || 500;
+    const status = conflict ? 409 : invalid ? 400 : ['40001','40P01'].includes(err.code) ? 409 : err.status || 500;
     if (status >= 500) console.error(JSON.stringify({ level: 'error', code: err.code ?? 'INTERNAL_ERROR' }));
     const error = conflict ? 'El registro ya existe o entra en conflicto'
       : invalid ? 'Los datos enviados no son válidos'
       : err.type === 'entity.parse.failed' ? 'JSON inválido'
-      : status >= 500 ? 'Error interno del servidor' : err.message;
+      : status >= 500 ? 'Error interno del servidor'
+      : ['40001','40P01'].includes(err.code) ? 'La operación coincidió con otro cambio. Intente de nuevo'
+      : err instanceof AppError ? err.message : status===413 ? 'La solicitud supera el tamaño permitido' : 'La solicitud no es válida';
     return res.status(status).json({ error, code: conflict ? 'CONFLICT' : invalid ? 'INVALID_INPUT'
       : status >= 500 ? 'INTERNAL_ERROR' : err.code ?? 'REQUEST_ERROR' });
   });

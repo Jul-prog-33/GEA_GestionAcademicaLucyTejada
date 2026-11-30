@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Matriculas() {
   const { usuario } = useAuth();
+  const [grupos,setGrupos] = useState([]);
+  const [activas,setActivas] = useState([]);
   const [estudiantes, setEstudiantes] = useState([]);
   const [estudianteId, setEstudianteId] = useState('');
   const [grupoId, setGrupoId] = useState('');
@@ -13,8 +15,14 @@ export default function Matriculas() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    apiFetch('/mi/estudiantes').then(setEstudiantes).catch((err) => setError(err.message));
-  }, []);
+    apiFetch('/mi/estudiantes').then(setEstudiantes).catch(err => setError(err.message));
+    apiFetch('/grupos?activo=1&limite=100').then(setGrupos).catch(err => setError(err.message));
+    if (usuario?.rol==='administrativo') cargarActivas().catch(err => setError(err.message));
+  }, [usuario?.rol]);
+
+  async function cargarActivas() {
+    setActivas(await apiFetch('/matriculas?estado=activa&limite=100'));
+  }
 
   async function crearMatricula(e) {
     e.preventDefault();
@@ -25,6 +33,7 @@ export default function Matriculas() {
         method: 'POST',
         body: { estudianteId: Number(estudianteId), grupoId: Number(grupoId) }
       });
+      if (usuario?.rol==='administrativo') await cargarActivas();
       setMensaje(`Matrícula #${res.id} confirmada (${res.tipo_solicitante}). Notificación encolada.`);
     } catch (err) {
       setError(err.message);
@@ -41,6 +50,7 @@ export default function Matriculas() {
         body: { motivoRetiro }
       });
       setMensaje(`Matrícula #${retiroId} retirada correctamente.`);
+      await cargarActivas();
       setRetiroId('');
       setMotivoRetiro('');
     } catch (err) {
@@ -65,8 +75,11 @@ export default function Matriculas() {
             ))}
           </select>
 
-          <label htmlFor="grupo-id">ID del Grupo</label>
-          <input id="grupo-id" type="number" min="1" required value={grupoId} onChange={(e) => setGrupoId(e.target.value)} />
+          <label htmlFor="grupo-id">Grupo</label>
+          <select id="grupo-id" required value={grupoId} onChange={e => setGrupoId(e.target.value)}>
+            <option value="">Seleccione un grupo</option>
+            {grupos.map(g => <option key={g.id} value={g.id}>{g.codigo} · {g.programa_nombre} · {g.horario_texto}</option>)}
+          </select>
 
           <button type="submit">Confirmar matrícula</button>
         </form>
@@ -76,8 +89,11 @@ export default function Matriculas() {
         <section className="panel-card">
           <h2>Retiro Administrativo (Motivo Obligatorio)</h2>
           <form onSubmit={retirarMatricula}>
-            <label htmlFor="retiro-id">ID de Matrícula</label>
-            <input id="retiro-id" type="number" min="1" required value={retiroId} onChange={(e) => setRetiroId(e.target.value)} />
+            <label htmlFor="retiro-id">Matrícula activa</label>
+            <select id="retiro-id" required value={retiroId} onChange={e => setRetiroId(e.target.value)}>
+              <option value="">Seleccione una matrícula</option>
+              {activas.map(m => <option key={m.id} value={m.id}>{m.nombres} {m.apellidos} · {m.grupo_codigo}</option>)}
+            </select>
 
             <label htmlFor="motivo-retiro">Motivo de retiro</label>
             <textarea id="motivo-retiro" required value={motivoRetiro} onChange={(e) => setMotivoRetiro(e.target.value)} />

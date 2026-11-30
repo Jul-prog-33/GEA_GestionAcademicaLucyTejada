@@ -13,13 +13,18 @@ import { fechaIso, hoyBogota, idNumero, validar } from '../validators.js';
 
 const router = express.Router();
 
-router.get('/grupo/:grupoId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR),asynchronous(async (req,res) => {
+router.get('/grupo/:grupoId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR,ROLES.ESTUDIANTE,ROLES.ACUDIENTE),asynchronous(async (req,res) => {
  const id=validar(idNumero,req.params.grupoId);
- await exigirGrupo(req,id);
+ const personal=[ROLES.ESTUDIANTE,ROLES.ACUDIENTE].includes(req.user.rol);
+ if (!personal) await exigirGrupo(req,id);
  const q=validar(paginacion.extend({ estudianteId:idNumero.optional() }),req.query);
  res.json(await db.all(`SELECT o.*,e.nombres,e.apellidos FROM observaciones o JOIN estudiantes e ON e.id=o.estudiante_id
- WHERE o.grupo_id=$1 AND ($2::int IS NULL OR o.estudiante_id=$2) ORDER BY fecha DESC,o.id DESC LIMIT $3 OFFSET $4`,
- id,q.estudianteId,q.limite,offset(q)));
+ LEFT JOIN acudientes a ON a.id=e.acudiente_id AND a.activo=1
+ WHERE o.grupo_id=$1 AND ($2::int IS NULL OR o.estudiante_id=$2)
+ AND ($5::text IS NULL OR ($5='estudiante' AND e.usuario_id=$6)
+   OR ($5='acudiente' AND a.usuario_id=$6 AND e.fecha_nacimiento>current_date-interval '18 years'))
+ ORDER BY fecha DESC,o.id DESC LIMIT $3 OFFSET $4`,
+ id,q.estudianteId,q.limite,offset(q),personal ? req.user.rol : null,req.user.id));
 }));
 
 router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {

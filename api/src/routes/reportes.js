@@ -10,22 +10,36 @@ import { consultarDatosReporte } from '../services/reportesExport.js';
 import { filtrosAcademicos } from '../services/filtrosAcademicos.js';
 import { formatosReporte, tiposReporte } from '../services/formatosReporte.js';
 import { auditarGestion, offset, paginacion } from '../services/gestion.js';
+import { exigirGrupo } from './grupos.js';
 import { validar } from '../validators.js';
 
 const router = express.Router();
 const campos = 'id, tipo, formato, filtros, estado, creado_en, actualizado_en, error';
 const formatoValido = z.enum(formatosReporte);
-router.use(autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), (_req, res, next) => {
+router.use(autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION, ROLES.EDUCADOR), (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
 
-const tipoPara = req => req.user.rol===ROLES.DIRECCION ? 'agregado' : 'detallado';
-router.get('/', asynchronous(async (req, res) => {
-  res.json(await consultarDatosReporte(db, req.query,tipoPara(req)));
+const tipoReporte = z.enum(['detallado','agregado']);
+async function scope(req,tipo,filtros) {
+  if (req.user.rol===ROLES.DIRECCION && tipo==='detallado') throw new AppError(403,'Dirección solo puede consultar reportes agregados');
+  const grupo=req.user.rol===ROLES.EDUCADOR ? filtros.grupoId : null;
+  if (req.user.rol===ROLES.EDUCADOR) {
+    if (!grupo) throw new AppError(400,'Seleccione un grupo asignado');
+    await exigirGrupo(req,grupo);
+  }
+  return { tipo:tipo ?? (req.user.rol===ROLES.DIRECCION ? 'agregado' : 'detallado'),grupo };
+}
+const documentoConsulta=filtrosAcademicos.extend({ tipo:tipoReporte.optional() });
+router.get('/', asynchronous(async (req,res) => {
+  const { tipo,...filtros }=validar(documentoConsulta,req.query);
+  const acceso=await scope(req,tipo,filtros);
+  res.json(await consultarDatosReporte(db,filtros,acceso.tipo));
 }));
 
-async function crear(req, res, formato, filtros) {
+async function crear(req,res,formato,filtros,tipo) {
+  const acceso=await scope(req,tipo,filtros);
   const job = await db.transaction(async () => {
     await db.run('SELECT pg_advisory_xact_lock(731041)');
     await db.run(`DELETE FROM reportes_jobs WHERE creado_en < now() - interval '7 days'
@@ -33,8 +47,8 @@ async function crear(req, res, formato, filtros) {
     const { total, propios } = await db.one(`SELECT count(*)::int AS total,
       count(*) FILTER (WHERE solicitante_id = $1 AND estado IN ('pendiente','procesando'))::int AS propios FROM reportes_jobs`, req.user.id);
     if (total >= 100 || propios >= 5) throw new AppError(429, 'Se alcanzó el límite de reportes');
-    const row = await db.one(`INSERT INTO reportes_jobs (id, solicitante_id, formato, filtros,tipo)
-      VALUES ($1,$2,$3,$4,$5) RETURNING ${campos}`, randomUUID(), req.user.id, formato, filtros,tipoPara(req));
+    const row = await db.one(`INSERT INTO reportes_jobs (id, solicitante_id, formato, filtros,tipo,alcance_grupo,rol_solicitante)
+      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${campos}`, randomUUID(), req.user.id, formato, filtros,acceso.tipo,acceso.grupo,req.user.rol);
     await auditarGestion(req, 'REPORTE_SOLICITADO', 'reporte', row.id, { formato });
     return row;
   });
@@ -42,30 +56,34 @@ async function crear(req, res, formato, filtros) {
 }
 
 router.post('/trabajos', asynchronous(async (req, res) => {
-  const d = validar(z.object({ formato: formatoValido, filtros: filtrosAcademicos.default({}) }), req.body);
-  await crear(req, res, d.formato, d.filtros);
+  const d = validar(z.object({ formato: formatoValido, filtros: filtrosAcademicos.default({}),tipo:tipoReporte.optional() }), req.body);
+  await crear(req, res, d.formato,d.filtros,d.tipo);
 }));
 
 router.post('/exportar/:formato', asynchronous(async (req, res) => {
-  await crear(req, res, validar(formatoValido, req.params.formato), validar(filtrosAcademicos, req.query));
+  const { tipo,...filtros }=validar(documentoConsulta,req.query);
+  await crear(req,res,validar(formatoValido,req.params.formato),filtros,tipo);
 }));
 
 router.get('/trabajos', asynchronous(async (req, res) => {
   const q = validar(paginacion, req.query);
-  res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1 AND tipo=$4
-    ORDER BY creado_en DESC LIMIT $2 OFFSET $3`, req.user.id, q.limite, offset(q),tipoPara(req)));
+  res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1 AND rol_solicitante=$4 AND ($4<>'direccion' OR tipo='agregado')
+      AND ($4<>'educador' OR EXISTS (SELECT 1 FROM grupos g WHERE g.id=alcance_grupo AND g.educador_id=$1))
+    ORDER BY creado_en DESC LIMIT $2 OFFSET $3`, req.user.id, q.limite, offset(q),req.user.rol));
 }));
 
 router.get('/trabajos/:id', asynchronous(async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
-  const job = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND tipo=$3`, id, req.user.id,tipoPara(req));
+  const job = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND rol_solicitante=$3 AND ($3<>'direccion' OR tipo='agregado')
+      AND ($3<>'educador' OR EXISTS (SELECT 1 FROM grupos g WHERE g.id=alcance_grupo AND g.educador_id=$2))`, id, req.user.id,req.user.rol);
   if (!job) throw new AppError(404, 'Reporte no encontrado');
   res.json(job);
 }));
 
 router.get('/trabajos/:id/archivo', asynchronous(async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
-  const job = await db.one('SELECT formato, estado, archivo FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND tipo=$3', id, req.user.id,tipoPara(req));
+  const job = await db.one(`SELECT formato, estado, archivo FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND rol_solicitante=$3 AND ($3<>'direccion' OR tipo='agregado')
+      AND ($3<>'educador' OR EXISTS (SELECT 1 FROM grupos g WHERE g.id=alcance_grupo AND g.educador_id=$2))`, id, req.user.id,req.user.rol);
   if (!job) throw new AppError(404, 'Reporte no encontrado');
   if (job.estado !== 'listo') throw new AppError(409, 'El reporte aún no está disponible');
   await auditarGestion(req, 'REPORTE_DESCARGADO', 'reporte', id);

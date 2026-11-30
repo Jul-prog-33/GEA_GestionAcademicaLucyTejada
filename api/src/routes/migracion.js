@@ -56,7 +56,7 @@ router.post('/conciliar/:loteId', autorizarRoles(ROLES.TI), asynchronous(async (
 
 const ti = autorizarRoles(ROLES.TI);
 const coincidencia = `upper(trim(e.tipo_doc))=upper(trim(i.tipo_doc))
-  AND regexp_replace(upper(e.numero_doc),'[[:space:].-]','','g')=regexp_replace(upper(i.numero_doc),'[[:space:].-]','','g')`;
+  AND normalizar_documento(e.numero_doc)=normalizar_documento(i.numero_doc)`;
 
 router.get('/identidades',ti,asynchronous(async (req,res) => {
  const q=validar(paginacion,req.query);

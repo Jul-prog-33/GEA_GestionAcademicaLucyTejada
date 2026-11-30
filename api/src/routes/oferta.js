@@ -1,3 +1,4 @@
+import { publicadorEventos } from '../observers/PublicadorEventos.js';
 import { bloquearOcupacion } from '../services/ocupacion.js';
 import express from 'express';
 import { z } from 'zod';
@@ -54,7 +55,13 @@ for (const [tabla, schema] of [['programas', programa], ['salones', salon]]) {
       const actualizado = await db.one(`UPDATE ${tabla} SET ${set} WHERE id = $1 RETURNING *`, id, ...cambios.map(c => d[c]));
       if (!actualizado) throw new AppError(404, 'Registro no encontrado');
       if (tabla === 'salones' && d.nombre) {
-        await db.run('UPDATE grupos SET salon=$1 WHERE salon_id=$2',actualizado.nombre,id);
+        const grupos=await db.all(`UPDATE grupos SET salon=$1,revision_agenda=revision_agenda+1
+          WHERE salon_id=$2 AND salon IS DISTINCT FROM $1 RETURNING *`,actualizado.nombre,id);
+        for (const grupo of grupos) {
+          if (grupo.activo && await db.one("SELECT 1 FROM periodos WHERE id=$1 AND estado<>'closed'",grupo.periodo_id)) {
+            await publicadorEventos.emitir('CAMBIO_HORARIO',{ grupo,db });
+          }
+        }
       }
       await auditarGestion(req, 'OFERTA_ACTUALIZADA', tabla, id);
       return actualizado;

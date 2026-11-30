@@ -36,7 +36,7 @@ export default function Registro() {
     setError('');
     setMensaje('');
     const { confirmar, token, clave, correo, ...perfil } = form;
-    if (['registro','restablecer'].includes(modo) && clave !== confirmar) {
+    if (['registro','restablecer','activar'].includes(modo) && clave !== confirmar) {
       setError('La confirmación no coincide con la contraseña');
       return;
     }
@@ -49,7 +49,7 @@ export default function Registro() {
         ver('activar');
         setMensaje('Cuenta creada. Revise su correo para obtener el código de activación.');
       } else if (modo === 'activar') {
-        await apiFetch('/auth/activar', { method: 'POST', body: { token } });
+        await apiFetch('/auth/activar', { method: 'POST', body: { token, ...(clave ? { clave } : {}) } });
         setMensaje('Cuenta activada. Ya puede iniciar sesión.');
       } else if (modo === 'recuperar') {
         await apiFetch('/auth/recuperar', { method: 'POST', body: { correo } });
@@ -67,7 +67,7 @@ export default function Registro() {
 
   const titulos = { registro: 'Crear cuenta', activar: 'Activar cuenta', recuperar: 'Solicitar código', restablecer: 'Restablecer contraseña' };
   const mostrarCampo = ([campo]) => modo === 'registro' || (modo === 'recuperar' && campo === 'correo')
-    || (modo === 'restablecer' && ['clave','confirmar'].includes(campo));
+    || (['restablecer','activar'].includes(modo) && ['clave','confirmar'].includes(campo));
 
   return (
     <main className="pagina-centrada" id="contenido">
@@ -82,10 +82,11 @@ export default function Registro() {
             <option value="acudiente">Acudiente</option>
           </select>
         </>}
+        {modo === "activar" && <p>Si recibió una invitación, establezca su contraseña.</p>}
         {campos.filter(mostrarCampo).map(([campo, titulo, tipo = 'text']) => (
           <div key={campo}>
             <label htmlFor={'r-' + campo}>{titulo}</label>
-            <input id={'r-' + campo} type={tipo} required value={form[campo] ?? ''} onChange={e => cambiar(campo, e.target.value)} />
+            <input id={'r-' + campo} type={tipo} required={modo !== "activar"} value={form[campo] ?? ''} onChange={e => cambiar(campo, e.target.value)} />
           </div>
         ))}
         {modo === 'registro' && <>

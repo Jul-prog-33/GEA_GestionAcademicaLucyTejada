@@ -18,6 +18,7 @@ createdb -- "$target"
 psql -X -v ON_ERROR_STOP=1 --dbname="$target" <<'SQL'
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gea_worker') THEN CREATE ROLE gea_worker NOLOGIN; END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gea_runtime') THEN CREATE ROLE gea_runtime NOLOGIN; END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gea_reporter') THEN CREATE ROLE gea_reporter NOLOGIN; END IF;
 END;

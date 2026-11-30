@@ -2,6 +2,7 @@ import { crearConexion } from './index.js';
 
 const roles = [
   ['gea_runtime', process.env.RUNTIME_DB_PASSWORD],
+  ['gea_worker', process.env.WORKER_DB_PASSWORD],
   ['gea_reporter', process.env.REPORTING_DB_PASSWORD]
 ];
 const connection = crearConexion();

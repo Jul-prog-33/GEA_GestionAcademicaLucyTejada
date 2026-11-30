@@ -21,7 +21,9 @@ jobs:
       DATABASE_URL: postgresql://postgres:gea_test@localhost:5432/gea_test
       TEST_DATABASE_URL: postgresql://postgres:gea_test@localhost:5432/gea_test
       REPORTING_DATABASE_URL: postgresql://gea_reporter:gea-reporting-ci@localhost:5432/gea_test
+      OUTBOX_ENCRYPTION_KEY: ci-fixture-only-outbox-key-not-a-secret
       JWT_SECRET: ci-fixture-only-not-a-deployed-secret-2026
+      WORKER_DB_PASSWORD: gea-worker-fixture
       RUNTIME_DB_PASSWORD: gea-runtime-ci
       REPORTING_DB_PASSWORD: gea-reporting-ci
     steps:

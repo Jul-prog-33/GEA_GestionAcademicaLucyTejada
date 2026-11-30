@@ -1,3 +1,4 @@
+import { vigenciaEnSesion } from '../services/lecturaAcademica.js';
 import { estudiante } from './personas.js';
 import { calcularEdad } from '../services/ValidadorMatricula.js';
 import { idNumero, textoCorto } from '../validators.js';
@@ -144,15 +145,19 @@ router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificar
     ORDER BY m.creado_en DESC
   `, estudianteId);
 
-  const asistenciaResumen = await db.one(`
-    SELECT
-      SUM(CASE WHEN a.estado = 'Presente' THEN 1 ELSE 0 END) AS presentes,
-      SUM(CASE WHEN a.estado = 'Ausente' THEN 1 ELSE 0 END) AS ausentes,
-      COUNT(*) AS total_sesiones_realizadas
-    FROM asistencias a
-    JOIN sesiones s ON s.id = a.sesion_id
-    WHERE a.estudiante_id = $1 AND s.estado = 'realizada'
-  `, estudianteId);
+  const asistenciaResumen = await db.one(`WITH elegibles AS (
+      SELECT DISTINCT s.id FROM sesiones s JOIN matriculas m ON m.grupo_id=s.grupo_id
+      WHERE m.estudiante_id=$1 AND s.estado<>'cancelada'
+        AND (s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota'<=now() AND (${vigenciaEnSesion})
+      UNION SELECT a.sesion_id FROM asistencias a JOIN sesiones s ON s.id=a.sesion_id
+        WHERE a.estudiante_id=$1 AND s.estado='realizada'
+    ), conteo AS (
+      SELECT count(*)::int AS elegibles,count(a.id)::int AS registrados,
+        count(*) FILTER (WHERE a.estado='Presente')::int AS presentes,
+        count(*) FILTER (WHERE a.estado='Ausente')::int AS ausentes
+      FROM elegibles s LEFT JOIN asistencias a ON a.sesion_id=s.id AND a.estudiante_id=$1
+    ) SELECT *, registrados AS total_sesiones_realizadas,elegibles-registrados AS sin_registrar,
+      round(presentes*100.0/nullif(registrados,0),2)::float AS porcentaje_asistencia FROM conteo`, estudianteId);
 
   const evaluaciones = await db.all(`
     SELECT ev.*, per.nombre AS periodo_nombre, p.nombre AS programa_nombre
