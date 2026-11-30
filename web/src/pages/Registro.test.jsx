@@ -16,8 +16,10 @@ const datos = {
 async function montar(u, rest = {}, confirmar = datos['Confirmar contraseña']) {
   const { llamadas } = simularFetch({ 'GET /api/privacidad/vigente': politica, ...rest });
   render(<MemoryRouter><Registro /></MemoryRouter>);
-  for (const [label, value] of Object.entries({ ...datos, 'Confirmar contraseña': confirmar })) {
-    await u.type(screen.getByLabelText(label, { exact: true }), value);
+  for (const [label, value] of Object.entries({ ...datos, "Confirmar contrase?a": confirmar })) {
+    const el = screen.getByLabelText(label, { exact: true });
+    if (el.tagName === "SELECT") await u.selectOptions(el, value);
+    else await u.type(el, value);
   }
   await u.selectOptions(screen.getByLabelText('Género'), 'Femenino');
   await u.click(screen.getByRole('checkbox', { name: /acepto la política/i }));
