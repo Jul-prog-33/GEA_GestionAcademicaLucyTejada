@@ -193,10 +193,11 @@ router.post('/registro', asynchronous(async (req, res) => {
         barrio_zona, ciudad_origen, acepto_privacidad_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, ...datos);
     }
     await db.run('INSERT INTO aceptaciones_privacidad (usuario_id, version) VALUES ($1, $2)', user.id, d.version);
-    await notificarCredencial(user, 'activacion', 1440);
+    const tokenSimulado = await notificarCredencial(user, 'activacion', 1440);
     await auditoria(req, 'REGISTRO_PUBLICO', user);
+    req._codigoSimulado = !process.env.SMTP_HOST ? tokenSimulado : undefined;
   });
-  res.status(201).json({ ok: true, mensaje: 'Revise su correo para activar la cuenta' });
+  res.status(201).json({ ok: true, mensaje: 'Revise su correo para activar la cuenta', ...(req._codigoSimulado ? { codigoSimulado: req._codigoSimulado } : {}) });
 }));
 
 router.post('/recuperar', asynchronous(async (req, res) => {
@@ -208,10 +209,11 @@ router.post('/recuperar', asynchronous(async (req, res) => {
     if (!user || (!user.activo && user.verificado_en)) return;
     const proposito = user.verificado_en ? 'recuperacion' : 'activacion';
     await db.run('DELETE FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = $2', user.id, proposito);
-    await notificarCredencial(user, proposito, user.verificado_en ? 30 : 1440);
+    const tokenSimulado = await notificarCredencial(user, proposito, user.verificado_en ? 30 : 1440);
+    if (!process.env.SMTP_HOST) res.locals.codigoSimulado = tokenSimulado;
     await auditoria(req, 'RECUPERACION_SOLICITADA', user);
   });
-  res.status(202).json({ ok: true });
+  res.status(202).json({ ok: true, ...(res.locals.codigoSimulado ? { codigoSimulado: res.locals.codigoSimulado } : {}) });
 }));
 
 for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'recuperacion']]) {

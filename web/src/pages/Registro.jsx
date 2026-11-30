@@ -11,6 +11,13 @@ const campos = [
   ['clave', 'Contraseña', 'password'], ['confirmar', 'Confirmar contraseña', 'password']
 ];
 const generos = ['Femenino', 'Masculino', 'No binario', 'Prefiere no decir'];
+const tiposDocumentoMayor = [
+  ['CC', 'CC - Cedula de ciudadania'],
+  ['CE', 'CE - Cedula de extranjeria'],
+  ['PPT', 'PPT - Permiso por Proteccion Temporal'],
+  ['PEP', 'PEP - Permiso Especial de Permanencia'],
+  ['PAS', 'PAS - Pasaporte']
+];
 
 export default function Registro({ modoInicial = "registro" }) {
   const [form, setForm] = useState({ rol: 'estudiante', genero: '', aceptaPrivacidad: false });
@@ -54,16 +61,18 @@ export default function Registro({ modoInicial = "registro" }) {
       if (modo === 'registro') {
         if (!politica || !perfil.aceptaPrivacidad) throw new Error('Acepte la política de privacidad vigente');
         if (perfil.rol === 'acudiente') delete perfil.genero;
-        await apiFetch('/auth/registro', { method: 'POST', body: { ...perfil, correo, clave, version: politica.version } });
+        const resReg = await apiFetch('/auth/registro', { method: 'POST', body: { ...perfil, correo, clave, version: politica.version } });
         ver('activar');
-        setMensaje('Cuenta creada. Revise su correo para obtener el código de activación.');
+        if (resReg?.codigoSimulado) cambiar('token', resReg.codigoSimulado);
+        setMensaje(resReg?.codigoSimulado ? 'Cuenta creada (modo simulado sin SMTP). El codigo ya fue cargado abajo: ' + resReg.codigoSimulado : 'Cuenta creada. Revise su correo para obtener el codigo de activacion.');
       } else if (modo === 'activar' || modo === 'invitacion') {
         await apiFetch('/auth/activar', { method: 'POST', body: { token, ...(modo === 'invitacion' ? { clave } : {}) } });
         cambiar('token', ''); cambiar('clave', ''); cambiar('confirmar', '');
         setMensaje('Cuenta activada. Ya puede iniciar sesión.');
       } else if (modo === 'recuperar') {
-        await apiFetch('/auth/recuperar', { method: 'POST', body: { correo } });
-        setMensaje('Si el correo corresponde a una cuenta, recibirá un código para continuar.');
+        const resRec = await apiFetch('/auth/recuperar', { method: 'POST', body: { correo } });
+        if (resRec?.codigoSimulado) cambiar('token', resRec.codigoSimulado);
+        setMensaje(resRec?.codigoSimulado ? 'Modo simulado sin SMTP. Codigo generado: ' + resRec.codigoSimulado : 'Si el correo corresponde a una cuenta, recibira un codigo para continuar.');
       } else {
         await apiFetch('/auth/restablecer', { method: 'POST', body: { token, clave } });
         cambiar('token', ''); cambiar('clave', ''); cambiar('confirmar', '');
@@ -98,7 +107,16 @@ export default function Registro({ modoInicial = "registro" }) {
         {campos.filter(mostrarCampo).map(([campo, titulo, tipo = 'text']) => (
           <div key={campo}>
             <label htmlFor={'r-' + campo}>{titulo}</label>
-            <input id={'r-' + campo} type={tipo} required autoComplete={tipo === "password" ? "new-password" : undefined} value={form[campo] ?? ''} onChange={e => cambiar(campo, e.target.value)} />
+            {campo === 'tipo_doc' ? (
+              <select id="r-tipo_doc" required value={form.tipo_doc ?? ''} onChange={e => cambiar('tipo_doc', e.target.value)}>
+                <option value="">Seleccione</option>
+                {tiposDocumentoMayor.map(([valor, etiqueta]) => (
+                  <option key={valor} value={valor}>{etiqueta}</option>
+                ))}
+              </select>
+            ) : (
+              <input id={'r-' + campo} type={tipo} required autoComplete={tipo === "password" ? "new-password" : undefined} value={form[campo] ?? ''} onChange={e => cambiar(campo, e.target.value)} />
+            )}
           </div>
         ))}
         {modo === 'registro' && <>
@@ -119,7 +137,8 @@ export default function Registro({ modoInicial = "registro" }) {
           <label htmlFor="r-token">Código enviado por correo</label>
           <input id="r-token" required autoComplete="one-time-code" value={form.token ?? ''} onChange={e => cambiar('token', e.target.value.trim())} />
         </>}
-        <button className="btn primary full" type="submit" disabled={enviando || (modo === 'registro' && !politica)}>{titulos[modo]}</button>
+        {error && <p role="alert" className="aviso aviso-error">{error}</p>}
+        <button className="btn primary full" type="submit" disabled={enviando || (modo === 'registro' && !politica)}>{enviando ? 'Creando cuenta...' : titulos[modo]}</button>
         <p className="ayuda"><Link to="/login">Iniciar sesión</Link></p>
         <div>
           {Object.entries(titulos).filter(([opcion]) => opcion !== modo).map(([opcion, titulo]) => (

@@ -28,6 +28,7 @@ export async function notificarCredencial(usuario, proposito, minutos) {
     claveEvento: proposito+':'+huella(token),
     cuerpo: titulo + '. Ingrese el código en el portal. ' + (usuario.debe_cambiar_clave && proposito==='activacion' ? 'Establezca su contraseña durante la activación. ' : '') + 'Código de un solo uso (vence en ' + minutos + ' minutos)\n' + token
   });
+  return token;
 }
 
 export async function emitirSesion(usuario, secret, mfa) {

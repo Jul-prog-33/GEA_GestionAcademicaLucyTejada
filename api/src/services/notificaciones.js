@@ -35,5 +35,10 @@ export function crearTransporterSMTP() {
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined
     });
   }
-  throw new Error('SMTP_HOST is required for the notification worker');
+  return {
+    async sendMail(mail) {
+      console.log('[CORREO SIMULADO]', mail.to, '|', mail.subject, '\n' + mail.text);
+      return { messageId: mail.messageId || 'simulado-' + Date.now() };
+    }
+  };
 }
