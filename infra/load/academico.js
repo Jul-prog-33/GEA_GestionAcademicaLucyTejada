@@ -36,11 +36,17 @@ function login(correo,password) {
 export function setup() {
   const r=login('direccion@lucytejada.gov.co','LucyTejada2026*');
   if (r.status!==200 || !r.json('token')) throw new Error('Falta la cuenta ficticia de dirección');
-  return { direccion:r.json('token') };
+  const educador=login('educador.teatro@lucytejada.gov.co','LucyTejada2026*');
+  if (educador.status!==200 || !educador.json('token')) throw new Error('Falta la cuenta ficticia de teatro');
+  const tokenEducador=educador.json('token');
+  const grupos=http.get(base+'/api/grupos?buscar=CARGA-GEA',params(tokenEducador,'grupo_reporte'));
+  const grupo=grupos.status===200 && grupos.json().find(g=>g.codigo==='CARGA-GEA');
+  if (!grupo) throw new Error('Falta el grupo de carga asignado al educador');
+  return { direccion:r.json('token'), educador:tokenEducador, grupoReporte:grupo.id };
 }
 
 let token,id,grupoCupo,matriculo=false,reporteSolicitado=false;
-export default function({ direccion }) {
+export default function({ direccion, educador, grupoReporte }) {
   const vu=exec.vu.idInTest;
   if (!token) {
     const r=login('carga-'+vu+'@ejemplo.test','CargaAcademica123!');
@@ -76,16 +82,21 @@ export default function({ direccion }) {
     reporteSolicitado=true;
     const start=Date.now();
     const formatos=['csv','xlsx','pdf','csv'];
-    const r=http.post(base+'/api/reportes/trabajos',JSON.stringify({formato:formatos[vu-1]}),params(direccion,'reporte_solicitud'));
+    const detallado=vu%2===0;
+    const solicitante=detallado ? educador : direccion;
+    const tipo=detallado ? 'detallado' : 'agregado';
+    const filtros=detallado ? { grupoId:grupoReporte } : {};
+    const r=http.post(base+'/api/reportes/trabajos',
+      JSON.stringify({ formato:formatos[vu-1],tipo,filtros }),params(solicitante,'reporte_solicitud'));
     if (!check(r,{ 'exportación encolada':x=>x.status===202 && Boolean(x.json('id')) })) return;
     const ruta=base+'/api/reportes/trabajos/'+r.json('id');
     let listo=false;
     for (let i=0;i<40;i++) {
-      const estado=http.get(ruta,params(direccion,'reporte_estado'));
+      const estado=http.get(ruta,params(solicitante,'reporte_estado'));
       if (estado.status!==200 || estado.json('estado')==='fallido') break;
       if (estado.json('estado')==='listo') {
         informeCompleto.add(Date.now()-start);
-        const descarga=http.get(ruta+'/archivo',params(direccion,'reporte_descarga'));
+        const descarga=http.get(ruta+'/archivo',params(solicitante,'reporte_descarga'));
         listo=check(descarga,{ 'archivo descargado':x=>x.status===200 && x.body.length>0 });
         if (listo) informes.add(1);
         break;
