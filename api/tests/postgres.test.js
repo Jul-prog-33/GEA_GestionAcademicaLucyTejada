@@ -434,6 +434,12 @@ describe('Historical reconciliation and reporting', () => {
     expect((await vincular()).body.vinculados).toBe(0);
     const result=await connection.query("SELECT estudiante_id FROM historico_academico WHERE identidad_id=$1",[identidad.id]);
     expect(result.rows[0].estudiante_id).toBe(estudianteId);
+    const todos=()=>request(app).get('/api/dashboard').query({ ciudadOrigen:'Pereira' }).set('Authorization',direccion);
+    const antes=(await todos()).body.matricula;
+    await connection.query("INSERT INTO matriculas (estudiante_id,grupo_id,periodo_id,solicitante_usuario_id,tipo_solicitante,estado) SELECT $1,g.id,g.periodo_id,u.id,'asistida','finalizada' FROM grupos g,usuarios u WHERE g.codigo='TEA-2026-2-ADU' AND u.correo=$2",[estudianteId,correo]);
+    const despues=(await todos()).body.matricula;
+    expect(despues.total_matriculas).toBe(antes.total_matriculas+1);
+    expect(despues.participantes_unicos).toBe(antes.participantes_unicos);
   }, 20000);
 });
 

@@ -300,6 +300,10 @@
                 "properties": {
                   "token": {
                     "type": "string"
+                  },
+                  "clave": {
+                    "type": "string",
+                    "format": "password"
                   }
                 },
                 "required": [
@@ -308,7 +312,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Provide clave for an assisted invitation. A public registration can use the code alone and retain the password established at registration."
       }
     },
     "/auth/recuperar": {
@@ -1247,6 +1252,61 @@
           "acudiente",
           "administrativo"
         ]
+      },
+      "post": {
+        "operationId": "post_mi_estudiantes",
+        "tags": [
+          "mi"
+        ],
+        "summary": "Register and authorize a minor in the signed-in guardian’s care",
+        "x-roles": [
+          "acudiente"
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estudiante": {
+                      "$ref": "#/components/schemas/Object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistroMenor"
+              }
+            }
+          }
+        }
       }
     },
     "/mi/hoja-vida/{estudianteId}": {
@@ -3847,6 +3907,130 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "get_matriculas",
+        "tags": [
+          "matriculas"
+        ],
+        "summary": "List enrollments in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MatriculaConsulta"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodoId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "grupoId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "programaId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "estudianteId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "activa",
+                "retirada",
+                "perdida_cupo",
+                "finalizada"
+              ]
+            }
+          }
+        ]
       }
     },
     "/matriculas/{id}/retirar": {
@@ -4320,6 +4504,62 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "get_asistencia_sesion_sesionId",
+        "tags": [
+          "asistencia"
+        ],
+        "summary": "Read session attendance in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsistenciaConsulta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "description": "An unregistered attendance record has estado null. The percentage uses explicitly registered attendance as its denominator.",
+        "parameters": [
+          {
+            "name": "sesionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
       }
     },
     "/evaluaciones": {
@@ -4626,7 +4866,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "parameters": [
           {
@@ -4695,8 +4936,20 @@
                 "finalizada"
               ]
             }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agregado",
+                "detallado"
+              ]
+            }
           }
-        ]
+        ],
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       }
     },
     "/reportes/trabajos": {
@@ -4738,7 +4991,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "requestBody": {
           "required": true,
@@ -4757,6 +5011,13 @@
                   },
                   "filtros": {
                     "$ref": "#/components/schemas/FiltrosAcademicos"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "agregado",
+                      "detallado"
+                    ]
                   }
                 },
                 "required": [
@@ -4765,7 +5026,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       },
       "get": {
         "operationId": "get_reportes_trabajos",
@@ -4808,7 +5070,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "parameters": [
           {
@@ -4838,7 +5101,8 @@
               "maxLength": 120
             }
           }
-        ]
+        ],
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       }
     },
     "/reportes/exportar/{formato}": {
@@ -4883,7 +5147,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "parameters": [
           {
@@ -4965,8 +5230,20 @@
                 "finalizada"
               ]
             }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agregado",
+                "detallado"
+              ]
+            }
           }
-        ]
+        ],
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       }
     },
     "/reportes/trabajos/{id}": {
@@ -5011,7 +5288,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "parameters": [
           {
@@ -5023,7 +5301,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       }
     },
     "/reportes/trabajos/{id}/archivo": {
@@ -5081,7 +5360,8 @@
         },
         "x-roles": [
           "administrativo",
-          "direccion"
+          "direccion",
+          "educador"
         ],
         "parameters": [
           {
@@ -5093,7 +5373,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
       }
     },
     "/migracion/lotes": {
@@ -5559,6 +5840,971 @@
                 "required": [
                   "mfaToken",
                   "codigo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mi/estudiantes/{id}": {
+      "patch": {
+        "operationId": "patch_mi_estudiantes_id",
+        "tags": [
+          "mi"
+        ],
+        "summary": "Update personal and contact details for a minor in scope",
+        "x-roles": [
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatosMenorEditables"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mi/estudiantes/{id}/autorizar": {
+      "post": {
+        "operationId": "post_mi_estudiantes_id_autorizar",
+        "tags": [
+          "mi"
+        ],
+        "summary": "Authorize a privacy-policy version for a minor in scope",
+        "x-roles": [
+          "acudiente"
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful response"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutorizacionMenor"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "operationId": "get_auditoria",
+        "tags": [
+          "auditoria"
+        ],
+        "summary": "Review immutable audit records",
+        "x-roles": [
+          "ti"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditoriaConsulta"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "accion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recurso",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resultado",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "EXITO",
+                "DENEGADO",
+                "ERROR"
+              ]
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
+      }
+    },
+    "/notificaciones": {
+      "get": {
+        "operationId": "get_notificaciones",
+        "tags": [
+          "notificaciones"
+        ],
+        "summary": "Monitor notification delivery metadata",
+        "x-roles": [
+          "ti"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificacionConsulta"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "pendiente",
+                "enviado",
+                "fallido"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/matriculas/{id}": {
+      "get": {
+        "operationId": "get_matriculas_id",
+        "tags": [
+          "matriculas"
+        ],
+        "summary": "Read one enrollment in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatriculaConsulta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/evaluaciones/matricula/{matriculaId}": {
+      "get": {
+        "operationId": "get_evaluaciones_matricula_matriculaId",
+        "tags": [
+          "evaluaciones"
+        ],
+        "summary": "Read the current evaluation in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "matriculaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/evaluaciones/matricula/{matriculaId}/historial": {
+      "get": {
+        "operationId": "get_evaluaciones_matricula_matriculaId_historial",
+        "tags": [
+          "evaluaciones"
+        ],
+        "summary": "Read evaluation revisions in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "matriculaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ]
+      }
+    },
+    "/observaciones/grupo/{grupoId}": {
+      "get": {
+        "operationId": "get_observaciones_grupo_grupoId",
+        "tags": [
+          "observaciones"
+        ],
+        "summary": "List group observations in scope",
+        "x-roles": [
+          "administrativo",
+          "educador",
+          "estudiante",
+          "acudiente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "grupoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "estudianteId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/grupos/{id}/estudiantes": {
+      "get": {
+        "operationId": "get_grupos_id_estudiantes",
+        "tags": [
+          "grupos"
+        ],
+        "summary": "List enrollment identifiers and names in an assigned group",
+        "x-roles": [
+          "administrativo",
+          "educador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "estudiante_id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "matricula_id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "estado": {
+                        "type": "string",
+                        "enum": [
+                          "activa",
+                          "retirada",
+                          "perdida_cupo",
+                          "finalizada"
+                        ]
+                      },
+                      "nombres": {
+                        "type": "string"
+                      },
+                      "apellidos": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/migracion/identidades": {
+      "get": {
+        "operationId": "get_migracion_identidades",
+        "tags": [
+          "migracion"
+        ],
+        "summary": "List unresolved historical identities",
+        "x-roles": [
+          "ti"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IdentidadHistorica"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/migracion/identidades/{id}": {
+      "get": {
+        "operationId": "get_migracion_identidades_id",
+        "tags": [
+          "migracion"
+        ],
+        "summary": "Find normalized document matches and view reconciliation results",
+        "x-roles": [
+          "ti"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "identidad": {
+                      "$ref": "#/components/schemas/IdentidadHistorica"
+                    },
+                    "registros": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Object"
+                      }
+                    },
+                    "candidatos": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/migracion/identidades/{id}/vincular": {
+      "post": {
+        "operationId": "post_migracion_identidades_id_vincular",
+        "tags": [
+          "migracion"
+        ],
+        "summary": "Explicitly link an historical identity to a student",
+        "x-roles": [
+          "ti"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "identidadId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "estudianteId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "vinculados": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "estudianteId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "estudianteId"
                 ]
               }
             }
@@ -6106,6 +7352,16 @@
             "items": {
               "$ref": "#/components/schemas/Object"
             }
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "agregado",
+              "detallado"
+            ]
+          },
+          "paneles": {
+            "$ref": "#/components/schemas/Dashboard"
           }
         }
       },
@@ -6140,6 +7396,13 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "agregado",
+              "detallado"
             ]
           }
         }
@@ -6176,6 +7439,328 @@
           },
           "incorporados": {
             "type": "integer"
+          }
+        }
+      },
+      "AutorizacionMenor": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "aceptaPrivacidad": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "version",
+          "aceptaPrivacidad"
+        ]
+      },
+      "DatosMenorEditables": {
+        "type": "object",
+        "properties": {
+          "nombres": {
+            "type": "string"
+          },
+          "apellidos": {
+            "type": "string"
+          },
+          "telefono": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "barrio_zona": {
+            "type": "string"
+          },
+          "ciudad_origen": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string",
+            "enum": [
+              "Femenino",
+              "Masculino",
+              "No binario",
+              "Prefiere no decir"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "RegistroMenor": {
+        "type": "object",
+        "properties": {
+          "nombres": {
+            "type": "string"
+          },
+          "apellidos": {
+            "type": "string"
+          },
+          "telefono": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "barrio_zona": {
+            "type": "string"
+          },
+          "ciudad_origen": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string",
+            "enum": [
+              "Femenino",
+              "Masculino",
+              "No binario",
+              "Prefiere no decir"
+            ]
+          },
+          "tipo_doc": {
+            "type": "string"
+          },
+          "numero_doc": {
+            "type": "string"
+          },
+          "fecha_nacimiento": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "string"
+          },
+          "aceptaPrivacidad": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "nombres",
+          "apellidos",
+          "telefono",
+          "direccion",
+          "barrio_zona",
+          "ciudad_origen",
+          "genero",
+          "tipo_doc",
+          "numero_doc",
+          "fecha_nacimiento",
+          "version",
+          "aceptaPrivacidad"
+        ],
+        "additionalProperties": false
+      },
+      "MatriculaConsulta": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Matricula"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nombres": {
+                "type": "string"
+              },
+              "apellidos": {
+                "type": "string"
+              },
+              "grupo_codigo": {
+                "type": "string"
+              },
+              "programa_nombre": {
+                "type": "string"
+              },
+              "periodo_nombre": {
+                "type": "string"
+              },
+              "salon": {
+                "type": "string"
+              },
+              "horario_texto": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AsistenciaConsulta": {
+        "type": "object",
+        "properties": {
+          "sesion": {
+            "$ref": "#/components/schemas/SesionAcademica"
+          },
+          "estudiantes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "estudiante_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "matricula_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "asistencia_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "estado": {
+                  "enum": [
+                    null,
+                    "Presente",
+                    "Ausente"
+                  ]
+                },
+                "nombres": {
+                  "type": "string"
+                },
+                "apellidos": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "elegibles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "registrados": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "presentes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ausentes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sinRegistrar": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "porcentajeAsistencia": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuditoriaConsulta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "usuario_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accion": {
+            "type": "string"
+          },
+          "recurso": {
+            "type": "string"
+          },
+          "recurso_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resultado": {
+            "enum": [
+              "EXITO",
+              "DENEGADO",
+              "ERROR"
+            ]
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificacionConsulta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "evento_tipo": {
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "pendiente",
+              "enviado",
+              "fallido"
+            ]
+          },
+          "reintentos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proximo_intento": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enviado_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "IdentidadHistorica": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "tipo_doc": {
+            "type": "string"
+          },
+          "numero_doc": {
+            "type": "string"
+          },
+          "pendientes": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }
