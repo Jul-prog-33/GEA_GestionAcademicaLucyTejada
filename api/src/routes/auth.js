@@ -53,6 +53,14 @@ async function codigosMfa(usuarioId) {
 
 router.use(asynchronous(async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  if (process.env.GEA_AUTH_TIMING === '1' && req.method === 'POST' && req.path === '/login') {
+    const started = performance.now();
+    const metrics = {};
+    req.authTiming = metrics;
+    res.once('finish', () => console.log(JSON.stringify({
+      event: 'auth_timing', status: res.statusCode, totalMs: performance.now() - started, ...metrics
+    })));
+  }
   if (req.method !== 'POST') return next();
   const correo = typeof req.body?.correo === 'string' ? req.body.correo.slice(0, 254).trim().toLowerCase() : '';
   const ruta = req.path.toLowerCase().replace(/\/+$/, '');
@@ -62,6 +70,7 @@ router.use(asynchronous(async (req, res, next) => {
   if (typeof credencial === 'string' && tokenSchema.safeParse(credencial).success) {
     claves.push(huella('credencial:' + ruta + ':' + credencial));
   }
+  const limitStarted = req.authTiming && performance.now();
   for (const [index, clave] of claves.entries()) {
     const { total } = await db.one(`
       INSERT INTO intentos_auth VALUES ($1, now(), 1)
@@ -72,6 +81,7 @@ router.use(asynchronous(async (req, res, next) => {
                        ELSE intentos_auth.ventana END
       RETURNING total
     `, clave);
+    if (req.authTiming) req.authTiming.rateLimitMs = performance.now() - limitStarted;
     if (total > (index === 0 ? 240 : 12)) {
       res.set('Retry-After', '900');
       await auditoria(req, 'LIMITE_AUTH', null, 'DENEGADO');
@@ -85,13 +95,19 @@ router.post('/login', asynchronous(async (req, res) => {
   const { correo, password, clave } = validar(correoSchema.extend({
     password: claveAcceso.optional(), clave: claveAcceso.optional()
   }).refine(value => value.password || value.clave), req.body);
+  const lookupStarted = req.authTiming && performance.now();
   const user = await db.one('SELECT * FROM usuarios WHERE lower(correo) = $1', correo);
+  if (req.authTiming) req.authTiming.lookupMs = performance.now() - lookupStarted;
+  const bcryptStarted = req.authTiming && performance.now();
   const correcta = await verifyPassword(password ?? clave, user?.password_hash ?? hashFalso);
+  if (req.authTiming) req.authTiming.bcryptMs = performance.now() - bcryptStarted;
   if (!correcta || !user?.activo || !user.verificado_en) {
     await auditoria(req, 'LOGIN_FALLIDO', user, 'DENEGADO');
     return res.status(401).json({ error: 'Credenciales inválidas' });
   }
+  const transactionStarted = req.authTiming && performance.now();
   const data = await db.transaction(async () => {
+    if (req.authTiming) req.authTiming.checkoutAndBeginMs = performance.now() - transactionStarted;
     const actual = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', user.id);
     if (actual.password_hash !== user.password_hash || !actual.activo || !actual.verificado_en) {
       throw new AppError(401, 'Credenciales inválidas');
@@ -102,6 +118,7 @@ router.post('/login', asynchronous(async (req, res) => {
     await auditoria(req, 'LOGIN_EXITOSO', actual);
     return emitirSesion(actual, req.app.locals.jwtSecret, false);
   });
+  if (req.authTiming) req.authTiming.transactionMs = performance.now() - transactionStarted;
   res.json(data);
 }));
 

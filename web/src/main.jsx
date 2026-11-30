@@ -29,7 +29,6 @@ import MisGrupos from './pages/MisGrupos.jsx';
 import InicioEducador from './pages/InicioEducador.jsx';
 import InicioTI from './pages/InicioTI.jsx';
 import Usuarios from './pages/Usuarios.jsx';
-import './styles.css';
 import './design.css';
 import './integration.css';
 

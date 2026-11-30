@@ -1,7 +1,5 @@
 .nav-item { text-decoration: none; }
 .main-shell, .content { min-width: 0; }
-.content .container { width: auto; max-width: none; margin: 0; padding: 0; }
-.content .panel-card { border: 1px solid var(--line); border-radius: var(--radius); }
 .content .table-scroll { overflow-x: auto; }
 .content .table-scroll table { width: 100%; }
 
@@ -21,3 +19,17 @@ a.btn { text-decoration: none; }
 @media (max-width: 900px) {
   .sidebar[inert] { visibility: hidden; }
 }
+
+/* Accessibility and React integration with the approved visual system. */
+a { color: var(--teal); }
+.skip-link { position: fixed; top: 8px; left: 8px; transform: translateY(-200%); z-index: 60; padding: 10px; background: #fff; }
+.skip-link:focus { transform: none; }
+.pill.success { background: #e2f0e6; color: #286147; }
+dialog.modal { border: 1px solid var(--line); }
+dialog::backdrop { background: #173b3866; }
+.modal-body { overflow-wrap: anywhere; }
+.acceso-form input:not([type=checkbox]), .acceso-form select { width: 100%; }
+.acceso-form .panel img { max-width: 100%; height: auto; }
+.acceso-form .panel code { overflow-wrap: anywhere; }
+.registro-form { width: min(570px, 100%); }
+.filter-strip label, .table-tools label { flex-wrap: wrap; max-width: 100%; }

@@ -63,6 +63,7 @@ export default function Layout({ children }) {
   };
 
   return <div className="app-shell">
+    <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <aside id="navegacion" className={'sidebar'+(mobile?' mobile-open':'')}
       inert={compact && !mobile ? '' : undefined}>
       <Brand />
