@@ -2,7 +2,7 @@
 
 GEA manages the academic offer, enrollment, attendance, evaluations, observations, notifications, strategic indicators, and historical records for the Centro Cultural Lucy Tejada.
 
-[OpenAPI 3.1](docs/backend/openapi.json) · [Implementation status](docs/backend/IMPLEMENTATION_STATUS.md)
+[OpenAPI 3.1](docs/backend/openapi.json) · [Backend implementation status](docs/backend/IMPLEMENTATION_STATUS.md) · [Frontend implementation status](docs/frontend/IMPLEMENTATION_STATUS.md)
 
 ## Development
 
