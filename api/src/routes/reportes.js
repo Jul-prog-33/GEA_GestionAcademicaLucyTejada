@@ -1,45 +1,76 @@
-import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { db } from '../db/index.js';
+import { asynchronous } from '../middleware/asynchronous.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
-import { consultarDatosReporte, generarCSV, generarXLSX, generarPDF } from '../services/reportesExport.js';
+import { AppError } from '../errors.js';
+import { consultarDatosReporte } from '../services/reportesExport.js';
+import { filtrosAcademicos } from '../services/filtrosAcademicos.js';
+import { formatosReporte, tiposReporte } from '../services/formatosReporte.js';
+import { auditarGestion, offset, paginacion } from '../services/gestion.js';
+import { validar } from '../validators.js';
 
 const router = express.Router();
+const campos = 'id, formato, filtros, estado, creado_en, actualizado_en, error';
+const formatoValido = z.enum(formatosReporte);
+router.use(autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
-router.get('/', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), asynchronous(async (req, res) => {
+router.get('/', asynchronous(async (req, res) => {
   res.json(await consultarDatosReporte(db, req.query));
 }));
 
-router.get('/exportar/:formato', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), asynchronous(async (req, res, next) => {
-  try {
-    const { formato } = req.params;
-    const datos = await consultarDatosReporte(db, req.query);
+async function crear(req, res, formato, filtros) {
+  const job = await db.transaction(async () => {
+    await db.run('SELECT pg_advisory_xact_lock(731041)');
+    await db.run(`DELETE FROM reportes_jobs WHERE creado_en < now() - interval '7 days'
+      AND (lease_hasta IS NULL OR lease_hasta < now())`);
+    const { total, propios } = await db.one(`SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE solicitante_id = $1 AND estado IN ('pendiente','procesando'))::int AS propios FROM reportes_jobs`, req.user.id);
+    if (total >= 100 || propios >= 5) throw new AppError(429, 'Se alcanzó el límite de reportes');
+    const row = await db.one(`INSERT INTO reportes_jobs (id, solicitante_id, formato, filtros)
+      VALUES ($1,$2,$3,$4) RETURNING ${campos}`, randomUUID(), req.user.id, formato, filtros);
+    await auditarGestion(req, 'REPORTE_SOLICITADO', 'reporte', row.id, { formato });
+    return row;
+  });
+  res.location('/api/reportes/trabajos/' + job.id).status(202).json(job);
+}
 
-    if (formato === 'csv') {
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="reporte-gea.csv"');
-      return res.send(generarCSV(datos.filas));
-    }
+router.post('/trabajos', asynchronous(async (req, res) => {
+  const d = validar(z.object({ formato: formatoValido, filtros: filtrosAcademicos.default({}) }), req.body);
+  await crear(req, res, d.formato, d.filtros);
+}));
 
-    if (formato === 'xlsx') {
-      const buffer = await generarXLSX(datos);
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename="reporte-gea.xlsx"');
-      return res.send(Buffer.from(buffer));
-    }
+router.post('/exportar/:formato', asynchronous(async (req, res) => {
+  await crear(req, res, validar(formatoValido, req.params.formato), validar(filtrosAcademicos, req.query));
+}));
 
-    if (formato === 'pdf') {
-      const buffer = await generarPDF(datos);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'attachment; filename="reporte-gea.pdf"');
-      return res.send(buffer);
-    }
+router.get('/trabajos', asynchronous(async (req, res) => {
+  const q = validar(paginacion, req.query);
+  res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1
+    ORDER BY creado_en DESC LIMIT $2 OFFSET $3`, req.user.id, q.limite, offset(q)));
+}));
 
-    return res.status(400).json({ error: 'Formato no soportado. Use csv, xlsx o pdf' });
-  } catch (err) {
-    next(err);
-  }
+router.get('/trabajos/:id', asynchronous(async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const job = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2`, id, req.user.id);
+  if (!job) throw new AppError(404, 'Reporte no encontrado');
+  res.json(job);
+}));
+
+router.get('/trabajos/:id/archivo', asynchronous(async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const job = await db.one('SELECT formato, estado, archivo FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2', id, req.user.id);
+  if (!job) throw new AppError(404, 'Reporte no encontrado');
+  if (job.estado !== 'listo') throw new AppError(409, 'El reporte aún no está disponible');
+  await auditarGestion(req, 'REPORTE_DESCARGADO', 'reporte', id);
+  res.set('Content-Type', tiposReporte[job.formato]);
+  res.attachment('reporte-gea.' + job.formato);
+  res.send(job.archivo);
 }));
 
 export default router;

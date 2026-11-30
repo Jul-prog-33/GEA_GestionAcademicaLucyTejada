@@ -15,8 +15,10 @@ services:
       retries: 15
   migrate:
     build: .
-    command: ["npm", "run", "migrate", "-w", "api"]
+    command: ["sh", "-c", "npm run migrate -w api && node api/src/db/reporting-role.js"]
+    restart: "no"
     environment:
+      REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:-gea_reporting_demo}
       DATABASE_URL: postgresql://gea:${POSTGRES_PASSWORD:-gea_local_demo}@db:5432/gea
     depends_on:
       db:
@@ -48,6 +50,17 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-false}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  reporting:
+    build: .
+    command: ["node", "api/src/reporting.js"]
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 50s
+    environment:
+      REPORTING_DATABASE_URL: postgresql://gea_reporter:${REPORTING_DB_PASSWORD:-gea_reporting_demo}@db:5432/gea
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -20,6 +20,32 @@ export default function Reportes() {
     }
   }
 
+  const [generando, setGenerando] = useState(false);
+
+  async function exportar(formato) {
+    setError('');
+    setGenerando(true);
+    try {
+      const trabajo = await apiFetch('/reportes/trabajos', {
+        method: 'POST', body: { formato, filtros: Object.fromEntries(new URLSearchParams(queryString)) }
+      });
+      for (let intento = 0; intento < 40; intento++) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const actual = await apiFetch('/reportes/trabajos/' + trabajo.id);
+        if (actual.estado === 'fallido') throw new Error(actual.error);
+        if (actual.estado === 'listo') {
+          await descargarArchivo('/reportes/trabajos/' + trabajo.id + '/archivo', 'reporte-gea.' + formato);
+          return;
+        }
+      }
+      throw new Error('El reporte continúa en la cola. Identificador: ' + trabajo.id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGenerando(false);
+    }
+  }
+
   useEffect(() => {
     consultar();
   }, []);
@@ -40,11 +66,12 @@ export default function Reportes() {
         </select>
         <input placeholder="Barrio / Zona" value={filtros.barrioZona} onChange={(e) => setFiltros({ ...filtros, barrioZona: e.target.value })} />
         <button type="button" onClick={consultar}>Filtrar</button>
-        <button type="button" onClick={() => descargarArchivo(`/reportes/exportar/csv?${queryString}`, 'reporte-gea.csv')}>CSV</button>
-        <button type="button" onClick={() => descargarArchivo(`/reportes/exportar/xlsx?${queryString}`, 'reporte-gea.xlsx')}>XLSX</button>
-        <button type="button" onClick={() => descargarArchivo(`/reportes/exportar/pdf?${queryString}`, 'reporte-gea.pdf')}>PDF</button>
+        <button type="button" disabled={generando} onClick={() => exportar('csv')}>CSV</button>
+        <button type="button" disabled={generando} onClick={() => exportar('xlsx')}>XLSX</button>
+        <button type="button" disabled={generando} onClick={() => exportar('pdf')}>PDF</button>
       </div>
 
+      {generando && <p role="status">Generando reporte…</p>}
       <p>
         Total matrículas: <strong>{resultado.resumen.totalRegistros}</strong> |
         Participantes únicos: <strong>{resultado.resumen.participantesUnicos}</strong>
