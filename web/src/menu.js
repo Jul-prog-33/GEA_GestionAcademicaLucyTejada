@@ -12,6 +12,8 @@ export const MENU_ITEMS = [
   { path: '/mi-academico', label: 'Mi Información Académica', roles: ['estudiante', 'acudiente'] },
   { path: '/menores', label: 'Menores a cargo', roles: ['acudiente'] },
   { path: '/matriculas', label: 'Matrículas', roles: ['estudiante', 'acudiente', 'administrativo'] },
+  { path: '/estudiantes', label: 'Estudiantes', roles: ['administrativo'] },
+  { path: '/acudientes', label: 'Acudientes', roles: ['administrativo'] },
   { path: '/periodos', label: 'Periodos', roles: ['administrativo'] },
   { path: '/grupos', label: 'Seguimiento de Grupo', roles: ['educador', 'administrativo'] },
   { path: '/reportes', label: 'Reportes', roles: ['administrativo', 'direccion','educador'] },

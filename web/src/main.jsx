@@ -21,6 +21,8 @@ import RequireRole from './auth/RequireRole.jsx';
 import { rutaInicio } from './menu.js';
 import Registro from './pages/Registro.jsx';
 import OfertaAdmin from './pages/OfertaAdmin.jsx';
+import Estudiantes from './pages/Estudiantes.jsx';
+import EstudianteForm from './pages/EstudianteForm.jsx';
 import Programas from './pages/Programas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import MisGrupos from './pages/MisGrupos.jsx';
@@ -44,6 +46,12 @@ function AppRoutes() {
       <Route path="/perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
       <Route path="/salones" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="salones" recurso="salones" /></RutaProtegida>} />
       <Route path="/educadores" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="educadores" recurso="educadores" /></RutaProtegida>} />
+      <Route path="/estudiantes" element={<RutaProtegida roles={['administrativo']}><Estudiantes /></RutaProtegida>} />
+      <Route path="/estudiantes/nuevo" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="estudiante-nuevo" /></RutaProtegida>} />
+      <Route path="/estudiantes/:id" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="estudiante-editar" /></RutaProtegida>} />
+      <Route path="/acudientes" element={<RutaProtegida roles={['administrativo']}><Estudiantes key="acudientes" recurso="acudientes" /></RutaProtegida>} />
+      <Route path="/acudientes/nuevo" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="acudiente-nuevo" recurso="acudientes" /></RutaProtegida>} />
+      <Route path="/acudientes/:id" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="acudiente-editar" recurso="acudientes" /></RutaProtegida>} />
       <Route path="/programas" element={<RutaProtegida roles={['administrativo']}><Programas /></RutaProtegida>} />
       <Route path="/grupos" element={<RutaProtegida roles={['educador', 'administrativo']}><MisGrupos /></RutaProtegida>} />
       <Route path="/privacidad" element={<Privacidad />} />
