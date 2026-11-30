@@ -52,6 +52,7 @@ function GroupFacts({ group }) {
     <div><dt>Edad al inicio del periodo</dt><dd>{group.edad_minima}–{group.edad_maxima} años</dd></div>
     <div><dt>Cupos ocupados</dt><dd>{group.cupos_ocupados}/{group.cupos}</dd></div>
     <div><dt>Periodo</dt><dd>{group.periodo}</dd></div>
+    {group.matricula_abierta !== undefined && <div><dt>Inscripción</dt><dd>{!group.matricula_abierta ? "Cerrada" : group.cupos_ocupados >= group.cupos ? "Sin cupos" : "Abierta"}</dd></div>}
   </dl>;
 }
 
@@ -187,12 +188,12 @@ export default function Matriculas() {
     <dialog ref={dialog} className="modal" aria-labelledby="enrollment-dialog"
       onClose={() => setAction(null)} onCancel={e => { if (busy) e.preventDefault(); }}>
       {action && <EnrollmentForm action={action} administrative={administrative} busy={busy}
-        error={error} close={() => dialog.current.close()} save={save} />}
+        error={error} guardian={usuario?.rol === "acudiente"} close={() => dialog.current.close()} save={save} />}
     </dialog>
   </>;
 }
 
-function EnrollmentForm({ action, administrative, busy, error, close, save }) {
+function EnrollmentForm({ action, administrative, guardian, busy, error, close, save }) {
   const [student, setStudent] = useState(action.student);
   const [group, setGroup] = useState(action.group);
   const [reason, setReason] = useState('');
@@ -203,6 +204,11 @@ function EnrollmentForm({ action, administrative, busy, error, close, save }) {
     <header className="modal-header"><h2 id="enrollment-dialog">{withdrawing ? 'Confirmar retiro' : 'Confirmar matrícula'}</h2></header>
     <div className="modal-body">
       {error && <p role="alert">{error}</p>}
+      {!administrative && error && /privacidad|tratamiento de datos/i.test(error) &&
+        <div className="actions">
+          <Link className="btn secondary" to="/privacidad">Revisar y aceptar política vigente</Link>
+          {guardian && student && <Link className="btn secondary" to={'/menores?autorizar=' + student.id}>Autorizar tratamiento del menor</Link>}
+        </div>}
       {withdrawing ? <>
         <p>{name(action.row)} · {action.row.programa_nombre} · {action.row.grupo_codigo}</p>
         <label>Motivo de retiro<textarea required maxLength={120} value={reason} onChange={e => setReason(e.target.value)} /></label>
@@ -224,7 +230,7 @@ function EnrollmentForm({ action, administrative, busy, error, close, save }) {
     <footer className="modal-footer">
       <button type="button" className="btn secondary" disabled={busy} onClick={close}>Cancelar</button>
       <button className={'btn ' + (withdrawing ? 'danger' : 'primary')} disabled={busy || (withdrawing
-        ? !reason.trim() : !student || !group || (needsException && !exception.trim()))}>
+        ? !reason.trim() : !student || !group || group.matricula_abierta === false || group.cupos_ocupados >= group.cupos || (needsException && !exception.trim()))}>
         {busy ? 'Guardando…' : withdrawing ? 'Registrar retiro' : 'Confirmar matrícula'}</button>
     </footer>
   </form>;

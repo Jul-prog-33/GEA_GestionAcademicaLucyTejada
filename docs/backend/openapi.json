@@ -1309,6 +1309,47 @@
         }
       }
     },
+    "/mi/estudiantes/{estudianteId}/asistencias": {
+      "get": {
+        "operationId": "get_mi_estudiantes_asistencias",
+        "tags": ["mi"],
+        "summary": "List eligible attendance sessions for an authorized student",
+        "description": "Returns prior eligible sessions. A null estado indicates that attendance has not been recorded.",
+        "x-roles": ["estudiante", "acudiente", "administrativo"],
+        "parameters": [
+          {"name": "estudianteId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "pagina", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "limite", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Session attendance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "fecha", "hora_inicio", "grupo_codigo", "programa_nombre", "estado"],
+                    "properties": {
+                      "id": {"type": "integer"},
+                      "fecha": {"type": "string", "format": "date"},
+                      "hora_inicio": {"type": "string"},
+                      "grupo_codigo": {"type": "string"},
+                      "programa_nombre": {"type": "string"},
+                      "estado": {"enum": ["Presente", "Ausente", null]}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error400InvalidInput"},
+          "401": {"$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"},
+          "403": {"$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"}
+        }
+      }
+    },
     "/mi/estudiantes/{estudianteId}/sesiones": {
       "get": {
         "operationId": "get_mi_estudiantes_sesiones",
@@ -2317,6 +2358,7 @@
           "estudiantes"
         ],
         "summary": "List estudiantes",
+        "description": "Administrative directory. Each row includes nullable programa_actual and grupo_actual for the most recent active enrollment in an active period.",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4929,6 +4971,47 @@
           }
         ],
         "description": "Administrativo can request detailed or aggregate data. Dirección can request aggregate data only. Educadores require an assigned grupoId. Jobs remain scoped to the original requester, authorized role and group."
+      }
+    },
+    "/reportes/catalogo-grupos": {
+      "get": {
+        "operationId": "get_reportes_catalogo_grupos",
+        "tags": ["reportes"],
+        "summary": "List group labels for aggregate and scoped academic filters",
+        "description": "Returns group identifiers and labels without participants or management information. Educators only receive assigned groups.",
+        "x-roles": ["administrativo", "direccion", "educador"],
+        "parameters": [
+          {"name": "pagina", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "limite", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}},
+          {"name": "buscar", "in": "query", "schema": {"type": "string", "maxLength": 120}},
+          {"name": "periodoId", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "programaId", "in": "query", "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Group labels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "codigo", "programa_nombre", "periodo"],
+                    "properties": {
+                      "id": {"type": "integer"},
+                      "codigo": {"type": "string"},
+                      "programa_nombre": {"type": "string"},
+                      "periodo": {"type": "string"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error400InvalidInput"},
+          "401": {"$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"},
+          "403": {"$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"}
+        }
       }
     },
     "/reportes/trabajos": {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -67,6 +68,7 @@ export default function HojaDeVida() {
           <div className="stats-list">{[['Elegibles', 'elegibles'], ['Registrados', 'registrados'], ['Presentes', 'presentes'],
             ['Ausentes', 'ausentes'], ['Sin registrar', 'sin_registrar']].map(([label, key]) =>
             <div key={key}><span>{label}</span><strong>{record.asistenciaResumen[key]}</strong></div>)}</div>
+          <AttendanceDetails key={estudianteId} studentId={estudianteId} />
         </Panel>
         <Panel title="Evaluaciones" detail="Seguimiento cualitativo">
           {record.evaluaciones.length ? <div className="timeline">{record.evaluaciones.map(row => <article key={row.id}>
@@ -94,4 +96,26 @@ export default function HojaDeVida() {
       </div>
     </>}
   </>;
+}
+
+function AttendanceDetails({ studentId }) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const limit = 15;
+  const result = useCarga(signal => open ? apiFetch('/mi/estudiantes/' + studentId + '/asistencias?pagina=' + page + '&limite=' + limit,
+    { signal }) : Promise.resolve([]), [studentId, open, page]);
+  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Consultar asistencia por sesión</summary>
+    {result.cargando ? <p role="status">Cargando asistencia…</p> : result.error ? <p role="alert">{result.error}</p> :
+      result.datos?.length ? <div className="table-scroll"><table>
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Grupo</th><th scope="col">Asistencia</th></tr></thead>
+        <tbody>{result.datos.map(row => <tr key={row.id}><th scope="row">{row.fecha} · {row.hora_inicio}</th>
+          <td>{row.programa_nombre} · {row.grupo_codigo}</td><td>{row.estado ?? 'Sin registrar'}</td></tr>)}</tbody>
+      </table></div> : <p>No hay sesiones en esta página.</p>}
+    <div className="pagination">
+      <button className="btn secondary" disabled={result.cargando || page === 1} onClick={() => setPage(page - 1)}>Anterior</button>
+      <button className="btn secondary" disabled={result.cargando || result.datos?.length !== limit}
+        onClick={() => setPage(page + 1)}>Siguiente</button>
+    </div>
+  </details>;
 }

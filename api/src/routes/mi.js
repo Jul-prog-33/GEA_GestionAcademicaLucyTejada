@@ -5,7 +5,7 @@ import { idNumero, textoCorto } from '../validators.js';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { domicilio, validar } from '../validators.js';
-import { auditarGestion } from '../services/gestion.js';
+import { auditarGestion, offset, paginacion } from '../services/gestion.js';
 import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
 import { db } from '../db/index.js';
@@ -148,6 +148,29 @@ router.get('/estudiantes/:estudianteId/sesiones', autenticar, miPerfil,
     res.json(sesiones);
   }));
 
+const asistenciasElegibles = `
+      SELECT DISTINCT s.id FROM sesiones s JOIN matriculas m ON m.grupo_id=s.grupo_id
+      WHERE m.estudiante_id=$1 AND s.estado<>'cancelada'
+        AND (s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota'<=now() AND (${vigenciaEnSesion})
+      UNION SELECT a.sesion_id FROM asistencias a JOIN sesiones s ON s.id=a.sesion_id
+        WHERE a.estudiante_id=$1 AND s.estado='realizada'
+`;
+
+router.get('/estudiantes/:estudianteId/asistencias', autenticar, consultarHistorial,
+  verificarPropiedadEstudiante(req => req.params.estudianteId), asynchronous(async (req, res) => {
+    const student = Number(req.params.estudianteId);
+    const query = validar(paginacion, req.query);
+    res.json(await db.all(`
+      WITH elegibles AS (${asistenciasElegibles})
+      SELECT s.id, s.fecha, to_char(s.hora_inicio, 'HH24:MI') AS hora_inicio,
+        p.nombre AS programa_nombre, g.codigo AS grupo_codigo, a.estado
+      FROM elegibles ev JOIN sesiones s ON s.id = ev.id
+      JOIN grupos g ON g.id = s.grupo_id JOIN programas p ON p.id = g.programa_id
+      LEFT JOIN asistencias a ON a.sesion_id = s.id AND a.estudiante_id = $1
+      ORDER BY s.fecha DESC, s.hora_inicio DESC, s.id DESC LIMIT $2 OFFSET $3
+    `, student, query.limite, offset(query)));
+  }));
+
 router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificarPropiedadEstudiante((req) => req.params.estudianteId), asynchronous(async (req, res) => {
   const estudianteId = Number(req.params.estudianteId);
   const estudiante = await db.one('SELECT * FROM estudiantes WHERE id = $1', estudianteId);
@@ -163,13 +186,7 @@ router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificar
     ORDER BY m.creado_en DESC
   `, estudianteId);
 
-  const asistenciaResumen = await db.one(`WITH elegibles AS (
-      SELECT DISTINCT s.id FROM sesiones s JOIN matriculas m ON m.grupo_id=s.grupo_id
-      WHERE m.estudiante_id=$1 AND s.estado<>'cancelada'
-        AND (s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota'<=now() AND (${vigenciaEnSesion})
-      UNION SELECT a.sesion_id FROM asistencias a JOIN sesiones s ON s.id=a.sesion_id
-        WHERE a.estudiante_id=$1 AND s.estado='realizada'
-    ), conteo AS (
+  const asistenciaResumen = await db.one(`WITH elegibles AS (${asistenciasElegibles}), conteo AS (
       SELECT count(*)::int AS elegibles,count(a.id)::int AS registrados,
         count(*) FILTER (WHERE a.estado='Presente')::int AS presentes,
         count(*) FILTER (WHERE a.estado='Ausente')::int AS ausentes

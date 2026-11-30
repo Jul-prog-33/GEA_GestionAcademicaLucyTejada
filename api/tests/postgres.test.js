@@ -52,6 +52,11 @@ describe('PostgreSQL and authentication', () => {
     expect(result.status).toBe(200);
     const token = bearer(result.body.token);
     expect((await request(app).get('/api/dashboard').set('Authorization', token)).status).toBe(200);
+    const catalogo = await request(app).get('/api/reportes/catalogo-grupos').set('Authorization', token);
+    expect(catalogo.status).toBe(200);
+    expect(catalogo.body.length).toBeGreaterThan(0);
+    expect(Object.keys(catalogo.body[0]).sort()).toEqual(['codigo', 'id', 'periodo', 'programa_nombre']);
+    expect((await request(app).get('/api/grupos').set('Authorization', token)).status).toBe(403);
     expect((await request(app).post('/api/auth/logout').set('Authorization', token)).status).toBe(204);
     expect((await request(app).get('/api/dashboard').set('Authorization', token)).status).toBe(401);
   });
@@ -182,6 +187,11 @@ describe('Academic operations', () => {
     await connection.query("UPDATE matriculas SET creado_en=now()-interval '2 days' WHERE id=$1",[matricula.id]);
     const hoja=await request(app).get('/api/asistencia/sesion/'+sesion.body.id).set('Authorization',bearer(educador.body.token));
     expect(hoja.body).toMatchObject({ elegibles:1,sinRegistrar:1,registrados:0,porcentajeAsistencia:null });
+    const detalleAsistencia = '/api/mi/estudiantes/' + matricula.estudiante_id + '/asistencias';
+    const antes = await request(app).get(detalleAsistencia).set('Authorization', admin);
+    expect(antes.status).toBe(200);
+    expect(antes.body).toContainEqual(expect.objectContaining({ id: sesion.body.id, estado: null }));
+    expect((await request(app).get(detalleAsistencia).set('Authorization', bearer(ajeno.body.token))).status).toBe(403);
     expect((await request(app).get('/api/asistencia/sesion/'+sesion.body.id).set('Authorization',bearer(ajeno.body.token))).status).toBe(403);
     expect((await request(app).get('/api/grupos/'+grupoId+'/estudiantes').set('Authorization',bearer(educador.body.token))).body[0].matricula_id).toBe(matricula.id);
     expect((await request(app).get('/api/matriculas/'+matricula.id).set('Authorization',bearer(ajeno.body.token))).status).toBe(403);
@@ -191,6 +201,9 @@ describe('Academic operations', () => {
     expect(registro.body.perdidasCupo[0].estado).toBe('perdida_cupo');
     expect((await asistencia(educador.body.token, 'Presente')).status).toBe(200);
     const titular = matricula.estudiante_id === mayor.id ? adulto : acudiente;
+    const corregida = await request(app).get(detalleAsistencia).set('Authorization', bearer(titular.body.token));
+    expect(corregida.status).toBe(200);
+    expect(corregida.body).toContainEqual(expect.objectContaining({ id: sesion.body.id, estado: 'Presente' }));
     expect((await matricular(matricula.estudiante_id, titular.body.token)).status).toBe(409);
     const excepcion = await matricular(matricula.estudiante_id, auth.body.token, { excepcion: 'Tras revisión académica' });
     expect(excepcion.status).toBe(201);

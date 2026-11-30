@@ -96,8 +96,8 @@ async function inviteEducator(page) {
   if (mail) {
     let message;
     for (let attempt = 0; attempt < 25 && !message; attempt++) {
-      const result = await page.request.get(mail + '/api/v1/search?query=' + encodeURIComponent('to:' + email));
-      if (result.ok()) message = (await result.json()).messages?.[0];
+      const result = await page.request.get(mail + '/api/v1/messages?limit=50');
+      if (result.ok()) message = (await result.json()).messages?.find(item => item.To?.some(recipient => recipient.Address === email));
       if (!message) await new Promise(resolve => setTimeout(resolve, 400));
     }
     assert.ok(message, 'La invitación no llegó a Mailpit');

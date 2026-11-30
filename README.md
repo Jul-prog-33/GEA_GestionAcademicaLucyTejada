@@ -25,6 +25,18 @@ GEA is available at http://localhost:8080 and Mailpit at http://localhost:8025. 
 
 The development-only password and TOTP seeds are in [seed.js](api/src/db/seed.js). The active demo period is 2026-2. TOTP codes can be used once per account and time step.
 
+### Browser acceptance
+
+Run the reusable Chromium harness with Playwright installed. It verifies all role entry points, route refreshes and responsive navigation. For example:
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node infra/browser/acceptance.mjs
+```
+
+Set `GEA_BROWSER_URL` to the isolated application URL and `GEA_DISPOSABLE_MUTATIONS=1` only with a disposable database and fictional seed. Set `GEA_MAILPIT_URL` to the isolated Mailpit instance to exercise invitation acceptance. Set `GEA_BROWSER_CAPTURES` to capture role entry screens. The script never captures login, MFA, or recovery screens.
+
 ## Academic API
 
 - PostgreSQL stores academic records, login sessions, consent, audit events, import batches, notification jobs, and report artifacts. The API, notification worker, and report worker run independently behind Nginx.
