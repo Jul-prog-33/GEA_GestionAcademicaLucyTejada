@@ -33,6 +33,10 @@ function auditoria(req, accion, user, resultado = 'EXITO') {
 }
 
 async function desafioMfa(req, usuario) {
+  if (usuario.mfa_habilitado && usuario.mfa_secreto) {
+    const mfaToken = await crearCredencial(usuario.id, 'mfa', 5, usuario.mfa_secreto);
+    return { mfaRequerido: true, mfaToken };
+  }
   const secreto = generarSecretoMFA(32);
   const mfaToken = await crearCredencial(usuario.id, 'mfa', 5, protegerMfa(req.app.locals.jwtSecret, secreto));
   const etiqueta = encodeURIComponent('GEA:' + usuario.correo);
@@ -130,11 +134,21 @@ router.post('/mfa/verificar', asynchronous(async (req, res) => {
     const secreto = leerMfa(req.app.locals.jwtSecret, acceso.secreto_pendiente);
     const paso = Math.floor(Date.now() / 30000);
     const usado = [paso - 1, paso, paso + 1].find(t =>
+      (user.ultimo_totp == null || t > Number(user.ultimo_totp)) &&
       timingSafeEqual(Buffer.from(generarCodigoTOTP(secreto, t * 30000)), Buffer.from(codigo)));
     if (usado === undefined) return null;
+    let codigosRecuperacion;
+    if (user.mfa_habilitado) {
+      await db.run('UPDATE usuarios SET ultimo_totp = $1 WHERE id = $2', usado, user.id);
+    } else {
+      await db.run('UPDATE usuarios SET mfa_habilitado = 1, mfa_secreto = $1, ultimo_totp = $2 WHERE id = $3',
+        acceso.secreto_pendiente, usado, user.id);
+      codigosRecuperacion = await codigosMfa(user.id);
+    }
     await db.run("DELETE FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = 'mfa'", user.id);
     await auditoria(req, 'LOGIN_MFA_EXITOSO', user);
-    return emitirSesion(user, req.app.locals.jwtSecret, true);
+    const sesionEmitida = await emitirSesion(user, req.app.locals.jwtSecret, true);
+    return codigosRecuperacion ? { ...sesionEmitida, codigosRecuperacion } : sesionEmitida;
   });
   if (!sesion) {
     await auditoria(req, 'MFA_FALLIDO', null, 'DENEGADO');
