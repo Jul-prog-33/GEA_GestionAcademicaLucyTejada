@@ -1,4 +1,4 @@
-import { claveOutbox } from './services/cifradoOutbox.js';
+﻿import { claveOutbox } from './services/cifradoOutbox.js';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { crearConexion } from './db/index.js';
@@ -13,7 +13,17 @@ const app = createApp({
   webDist: fileURLToPath(new URL('../../web/dist/', import.meta.url))
 });
 const port = Number(process.env.PORT ?? 3000);
-const server = app.listen(port, () => console.log(JSON.stringify({ level: 'info', event: 'listening', port })));
+const server = app.listen(port, () => {
+  console.log(JSON.stringify({ level: 'info', event: 'listening', port }));
+  if (process.env.NODE_ENV !== 'test') {
+    if (process.env.REPORTING_DATABASE_URL) {
+      import('./reporting.js').catch((err) => console.error(JSON.stringify({ level: 'error', worker: 'reporting', message: err.message })));
+    }
+    if (process.env.SMTP_HOST) {
+      import('./worker.js').catch((err) => console.error(JSON.stringify({ level: 'error', worker: 'outbox', message: err.message })));
+    }
+  }
+});
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.once(signal, () => {

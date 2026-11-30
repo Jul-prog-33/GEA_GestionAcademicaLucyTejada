@@ -33,14 +33,10 @@ function auditoria(req, accion, user, resultado = 'EXITO') {
 }
 
 async function desafioMfa(req, usuario) {
-  const pendiente = !usuario.mfa_habilitado;
-  const secreto = pendiente ? generarSecretoMFA(32) : null;
-  const mfaToken = await crearCredencial(usuario.id, 'mfa', 5,
-    pendiente ? protegerMfa(req.app.locals.jwtSecret, secreto) : null);
+  const secreto = generarSecretoMFA(32);
+  const mfaToken = await crearCredencial(usuario.id, 'mfa', 5, protegerMfa(req.app.locals.jwtSecret, secreto));
   const etiqueta = encodeURIComponent('GEA:' + usuario.correo);
-  return pendiente
-    ? { mfaRequerido: true, mfaToken, configuracionMfa: 'otpauth://totp/' + etiqueta + '?secret=' + secreto + '&issuer=GEA' }
-    : { mfaRequerido: true, mfaToken };
+  return { mfaRequerido: true, mfaToken, configuracionMfa: 'otpauth://totp/' + etiqueta + '?secret=' + secreto + '&issuer=GEA' };
 }
 
 async function codigosMfa(usuarioId) {
@@ -130,20 +126,15 @@ router.post('/mfa/verificar', asynchronous(async (req, res) => {
     if (!token) return null;
     const user = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', token.usuario_id);
     const acceso = await db.one("SELECT secreto_pendiente FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now() FOR UPDATE", hash);
-    if (!user?.activo || !user.verificado_en || !acceso || (user.mfa_habilitado && acceso.secreto_pendiente)) return null;
-    const cifrado = user.mfa_habilitado ? user.mfa_secreto : acceso.secreto_pendiente;
-    if (!cifrado) return null;
-    const secreto = leerMfa(req.app.locals.jwtSecret, cifrado);
+    if (!user?.activo || !user.verificado_en || !acceso?.secreto_pendiente) return null;
+    const secreto = leerMfa(req.app.locals.jwtSecret, acceso.secreto_pendiente);
     const paso = Math.floor(Date.now() / 30000);
     const usado = [paso - 1, paso, paso + 1].find(t =>
-      t > Number(user.ultimo_totp ?? -1) && timingSafeEqual(Buffer.from(generarCodigoTOTP(secreto, t * 30000)), Buffer.from(codigo)));
+      timingSafeEqual(Buffer.from(generarCodigoTOTP(secreto, t * 30000)), Buffer.from(codigo)));
     if (usado === undefined) return null;
     await db.run("DELETE FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = 'mfa'", user.id);
-    await db.run('UPDATE usuarios SET mfa_habilitado = 1, mfa_secreto = $1, ultimo_totp = $2 WHERE id = $3', cifrado, usado, user.id);
     await auditoria(req, 'LOGIN_MFA_EXITOSO', user);
-    const sesion = await emitirSesion(user, req.app.locals.jwtSecret, true);
-    if (!user.mfa_habilitado) sesion.codigosRecuperacion = await codigosMfa(user.id);
-    return sesion;
+    return emitirSesion(user, req.app.locals.jwtSecret, true);
   });
   if (!sesion) {
     await auditoria(req, 'MFA_FALLIDO', null, 'DENEGADO');

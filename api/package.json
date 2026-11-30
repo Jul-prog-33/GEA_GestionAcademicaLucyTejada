@@ -1,38 +1,38 @@
-{
-  "name": "gea-lucy-tejada-api",
-  "version": "2.0.0",
-  "description": "API del Sistema de Gestión de Educación Artística (GEA) - Centro Cultural Lucy Tejada",
-  "type": "module",
-  "main": "src/server.js",
-  "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "seed": "node src/db/seed.js",
-    "test": "vitest run",
-    "migrate": "node-pg-migrate up"
-  },
-  "dependencies": {
-    "bcrypt": "^6.0.0",
-    "cors": "^2.8.5",
-    "csv-parse": "^7.0.3",
-    "exceljs": "^4.4.0",
-    "express": "^4.21.2",
-    "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
-    "multer": "^2.5.0",
-    "node-pg-migrate": "^9.0.0",
-    "nodemailer": "^10.6.1",
-    "pdfkit": "^0.16.0",
-    "pg": "^8.23.1",
-    "sanitize-html": "^2.18.2",
-    "yauzl": "^3.4.0",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "supertest": "^7.0.0",
-    "vitest": "^5.1.2"
-  },
-  "engines": {
-    "node": "24.x"
-  }
+﻿{
+    "name":  "gea-lucy-tejada-api",
+    "version":  "2.0.0",
+    "description":  "API del Sistema de GestiÃ³n de EducaciÃ³n ArtÃ­stica (GEA) - Centro Cultural Lucy Tejada",
+    "type":  "module",
+    "main":  "src/server.js",
+    "scripts":  {
+                    "start":  "node --env-file-if-exists=../.env src/server.js",
+                    "dev":  "node --watch src/server.js",
+                    "seed":  "node src/db/seed.js",
+                    "test":  "vitest run",
+                    "migrate":  "node-pg-migrate up"
+                },
+    "dependencies":  {
+                         "bcrypt":  "^6.0.0",
+                         "cors":  "^2.8.5",
+                         "csv-parse":  "^7.0.3",
+                         "exceljs":  "^4.4.0",
+                         "express":  "^4.21.2",
+                         "helmet":  "^8.0.0",
+                         "jsonwebtoken":  "^9.0.2",
+                         "multer":  "^2.5.0",
+                         "node-pg-migrate":  "^9.0.0",
+                         "nodemailer":  "^10.6.1",
+                         "pdfkit":  "^0.16.0",
+                         "pg":  "^8.23.1",
+                         "sanitize-html":  "^2.18.2",
+                         "yauzl":  "^3.4.0",
+                         "zod":  "^4.6.7"
+                     },
+    "devDependencies":  {
+                            "supertest":  "^7.0.0",
+                            "vitest":  "^5.1.2"
+                        },
+    "engines":  {
+                    "node":  "24.x"
+                }
 }
