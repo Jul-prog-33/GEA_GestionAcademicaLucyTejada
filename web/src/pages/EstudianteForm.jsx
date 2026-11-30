@@ -76,7 +76,8 @@ export default function EstudianteForm({ recurso = 'estudiantes' }) {
     setBusy(true);
     setError('');
     setNotice('');
-    const body = Object.fromEntries(contact.map(([name]) => [name, (form[name] ?? '').trim()]));
+    const editable = guardians && id ? contact.slice(2) : contact;
+    const body = Object.fromEntries(editable.map(([name]) => [name, (form[name] ?? '').trim()]));
     if (!guardians) body.genero = form.genero;
     if (!id) body.fecha_nacimiento = form.fecha_nacimiento;
     if (!id && (guardians || !minor)) body.correo = form.correo;
@@ -126,7 +127,8 @@ export default function EstudianteForm({ recurso = 'estudiantes' }) {
       <form className="panel" onSubmit={save} aria-label={'Datos del ' + label}>
         <div className="form-grid">
           {contact.map(([name, title, length]) => <label key={name}>{title}
-            <input name={name} required maxLength={length} value={form[name] ?? ''} onChange={update} />
+            <input name={name} required disabled={Boolean(guardians && id && (name === "nombres" || name === "apellidos"))}
+              maxLength={length} value={form[name] ?? ''} onChange={update} />
           </label>)}
           {(!id || !guardians) && <label>Fecha de nacimiento
             <input type="date" name="fecha_nacimiento" required disabled={Boolean(id)}
