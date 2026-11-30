@@ -14,7 +14,7 @@ export const MENU_ITEMS = [
   { path: '/matriculas', label: 'Matrículas', roles: ['estudiante', 'acudiente', 'administrativo'] },
   { path: '/periodos', label: 'Periodos', roles: ['administrativo'] },
   { path: '/grupos', label: 'Seguimiento de Grupo', roles: ['educador', 'administrativo'] },
-  { path: '/reportes', label: 'Reportes', roles: ['administrativo', 'direccion'] },
+  { path: '/reportes', label: 'Reportes', roles: ['administrativo', 'direccion','educador'] },
   { path: '/salones', label: 'Salones', roles: ['administrativo'] },
   { path: '/educadores', label: 'Educadores', roles: ['administrativo'] },
   { path: '/programas', label: 'Programas', roles: ['administrativo'] },

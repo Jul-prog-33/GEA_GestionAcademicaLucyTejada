@@ -1,19 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch, descargarArchivo } from '../api/client.js';
 
 export default function Reportes() {
+  const { usuario } = useAuth();
+  const educador=usuario?.rol==='educador';
+  const [grupos,setGrupos]=useState([]);
+  const [grupoId,setGrupoId]=useState('');
+  const [tipo,setTipo]=useState('');
+  const [trabajos,setTrabajos] = useState([]);
+  const controlador=useRef(null);
   const [periodos,setPeriodos] = useState([]);
   const [filtros, setFiltros] = useState({ periodoId: '', genero: '', barrioZona: '' });
   const [resultado, setResultado] = useState({ resumen: { totalRegistros: 0, participantesUnicos: 0 }, filas: [] });
   const [error, setError] = useState('');
 
   const queryString = new URLSearchParams(
-    Object.entries(filtros).filter(([, v]) => v)
+    Object.entries({...filtros,grupoId}).filter(([, v]) => v)
   ).toString();
 
   async function consultar() {
+    if (educador && !grupoId) return;
     setError('');
     try {
+      const params=new URLSearchParams(queryString);
+      if(tipo)params.set('tipo',tipo);
       const data = await apiFetch(`/reportes${queryString ? `?${queryString}` : ''}`);
       setResultado(data);
     } catch (err) {
@@ -24,18 +35,23 @@ export default function Reportes() {
   const [generando, setGenerando] = useState(false);
 
   async function exportar(formato) {
+    if (educador && !grupoId) return;
     setError('');
+    if (controlador.current) return;
+    const abort=new AbortController();
+    controlador.current=abort;
     setGenerando(true);
     try {
       const trabajo = await apiFetch('/reportes/trabajos', {
-        method: 'POST', body: { formato, filtros: Object.fromEntries(new URLSearchParams(queryString)) }
+        method: 'POST', signal:abort.signal, body: { formato, ...(tipo?{tipo}:{}), filtros: Object.fromEntries(new URLSearchParams(queryString)) }
       });
       for (let intento = 0; intento < 40; intento++) {
         await new Promise(resolve => setTimeout(resolve, 1500));
-        const actual = await apiFetch('/reportes/trabajos/' + trabajo.id);
+        if (abort.signal.aborted) return;
+        const actual = await apiFetch('/reportes/trabajos/' + trabajo.id,{signal:abort.signal});
+        setTrabajos(items=>[actual,...items.filter(item=>item.id!==actual.id)]);
         if (actual.estado === 'fallido') throw new Error(actual.error);
         if (actual.estado === 'listo') {
-          await descargarArchivo('/reportes/trabajos/' + trabajo.id + '/archivo', 'reporte-gea.' + formato);
           return;
         }
       }
@@ -43,13 +59,18 @@ export default function Reportes() {
     } catch (err) {
       setError(err.message);
     } finally {
-      setGenerando(false);
+      if (!abort.signal.aborted) setGenerando(false);
+      if (controlador.current===abort) controlador.current=null;
     }
   }
 
   useEffect(() => {
     consultar();
-    apiFetch("/periodos").then(setPeriodos).catch(err => setError(err.message));
+    const abort=new AbortController();
+    if (educador) apiFetch('/grupos?limite=100',{signal:abort.signal}).then(setGrupos).catch(err=>{if(!abort.signal.aborted)setError(err.message);});
+    apiFetch('/periodos',{signal:abort.signal}).then(setPeriodos).catch(err=>{if(!abort.signal.aborted)setError(err.message);});
+    apiFetch('/reportes/trabajos',{signal:abort.signal}).then(setTrabajos).catch(err=>{if(!abort.signal.aborted)setError(err.message);});
+    return ()=>{abort.abort();controlador.current?.abort();};
   }, []);
 
   return (
@@ -58,6 +79,12 @@ export default function Reportes() {
       {error && <div role="alert" className="alert-error">{error}</div>}
 
       <div className="panel-card inline-form">
+        {educador && <label>Grupo asignado <select value={grupoId} onChange={e=>setGrupoId(e.target.value)}>
+          <option value="">Seleccione un grupo</option>{grupos.map(g=><option key={g.id} value={g.id}>{g.codigo}</option>)}
+        </select></label>}
+        {usuario?.rol==='administrativo' && <label>Tipo de reporte <select value={tipo} onChange={e=>setTipo(e.target.value)}>
+          <option value="">Detallado</option><option value="agregado">Agregado</option>
+        </select></label>}
         <select aria-label="Periodo" value={filtros.periodoId} onChange={e => setFiltros({ ...filtros, periodoId:e.target.value })}>
           <option value="">Todos los periodos</option>
           {periodos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -71,9 +98,9 @@ export default function Reportes() {
         </select>
         <input placeholder="Barrio / Zona" value={filtros.barrioZona} onChange={(e) => setFiltros({ ...filtros, barrioZona: e.target.value })} />
         <button type="button" onClick={consultar}>Filtrar</button>
-        <button type="button" disabled={generando} onClick={() => exportar('csv')}>CSV</button>
-        <button type="button" disabled={generando} onClick={() => exportar('xlsx')}>XLSX</button>
-        <button type="button" disabled={generando} onClick={() => exportar('pdf')}>PDF</button>
+        <button type="button" disabled={generando||(educador&&!grupoId)} onClick={() => exportar('csv')}>CSV</button>
+        <button type="button" disabled={generando||(educador&&!grupoId)} onClick={() => exportar('xlsx')}>XLSX</button>
+        <button type="button" disabled={generando||(educador&&!grupoId)} onClick={() => exportar('pdf')}>PDF</button>
       </div>
 
       {generando && <p role="status">Generando reporte…</p>}
@@ -115,6 +142,14 @@ export default function Reportes() {
         </tbody>
       </table>
       )}
+      <section className="panel-card">
+        <h2>Historial de reportes</h2>
+        {!trabajos.length && <p>No hay reportes disponibles en esta página.</p>}
+        <ul>{trabajos.map(job=><li key={job.id}>{job.formato.toUpperCase()} · {job.tipo} · {job.estado}
+          {job.error && <span> · {job.error}</span>}
+          {job.estado==='listo' && <button className="btn secondary" onClick={()=>descargarArchivo('/reportes/trabajos/'+job.id+'/archivo','reporte-gea.'+job.formato).catch(e=>setError(e.message))}>Descargar</button>}
+        </li>)}</ul>
+      </section>
     </main>
   );
 }

@@ -22,7 +22,7 @@ export default function GrupoDetalle() {
   const [error, setError] = useState('');
 
   async function cargarSesiones() {
-    const data = await apiFetch(`/sesiones/grupo/${grupoId}`);
+    const data = await apiFetch(`/grupos/${grupoId}/sesiones`);
     setSesiones(data);
   }
 

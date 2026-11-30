@@ -55,7 +55,7 @@ function AppRoutes() {
       <Route path="/menores" element={<RutaProtegida roles={['acudiente']}><Menores /></RutaProtegida>} />
       <Route path="/mi-academico" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><MiAcademico /></RutaProtegida>} />
       <Route path="/hoja-vida/:estudianteId" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><HojaDeVida /></RutaProtegida>} />
-      <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion']}><Reportes /></RutaProtegida>} />
+      <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion','educador']}><Reportes /></RutaProtegida>} />
       <Route path="/auditoria" element={<RutaProtegida roles={['ti']}><Monitoreo key="auditoria" recurso="auditoria" /></RutaProtegida>} />
       <Route path="/notificaciones" element={<RutaProtegida roles={['ti']}><Monitoreo key="notificaciones" recurso="notificaciones" /></RutaProtegida>} />
       <Route path="/migracion" element={<RutaProtegida roles={['ti', 'administrativo']}><Migracion /></RutaProtegida>} />
