@@ -137,7 +137,6 @@ export default function Registro({ modoInicial = "registro" }) {
           <label htmlFor="r-token">Código enviado por correo</label>
           <input id="r-token" required autoComplete="one-time-code" value={form.token ?? ''} onChange={e => cambiar('token', e.target.value.trim())} />
         </>}
-        {error && <p role="alert" className="aviso aviso-error">{error}</p>}
         <button className="btn primary full" type="submit" disabled={enviando || (modo === 'registro' && !politica)}>{enviando ? 'Creando cuenta...' : titulos[modo]}</button>
         <p className="ayuda"><Link to="/login">Iniciar sesión</Link></p>
         <div>
