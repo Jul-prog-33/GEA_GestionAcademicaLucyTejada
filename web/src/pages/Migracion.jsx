@@ -6,7 +6,7 @@ export default function Migracion() {
   const { usuario } = useAuth();
   const [lotes, setLotes] = useState([]);
   const [loteId, setLoteId] = useState('');
-  const [periodoOrigen, setPeriodoOrigen] = useState('2025-2');
+  const [periodoOrigen, setPeriodoOrigen] = useState('2026-1');
   const [procedencia, setProcedencia] = useState('Secretaría de Cultura');
   const [archivo, setArchivo] = useState(null);
   const [mensaje, setMensaje] = useState('');
@@ -43,7 +43,7 @@ export default function Migracion() {
     setError('');
     try {
       const res = await apiFetch(`/migracion/conciliar/${id}`, { method: 'POST' });
-      setMensaje(`Lote ${res.loteId} conciliado: ${res.conciliados} registros incorporados (sin migrar contraseñas).`);
+      setMensaje(`Lote ${res.loteId} conciliado: ${res.incorporados} registros incorporados (sin migrar contraseñas).`);
       cargarLotes();
     } catch (err) {
       setError(err.message);
@@ -66,8 +66,8 @@ export default function Migracion() {
         <label htmlFor="procedencia">Procedencia</label>
         <input id="procedencia" required value={procedencia} onChange={(e) => setProcedencia(e.target.value)} />
 
-        <label htmlFor="archivo-csv">Archivo CSV</label>
-        <input id="archivo-csv" type="file" accept=".csv,text/csv" required onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
+        <label htmlFor="archivo-csv">Archivo CSV o XLSX</label>
+        <input id="archivo-csv" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
 
         <button type="submit">Cargar a Staging</button>
       </form>

@@ -11,31 +11,36 @@ router.get('/', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION
   const { where, whereGrupos, params } = filtrarAcademico(req.query);
   const { paneles } = await db.one(`
     WITH filtradas AS (
-      SELECT m.id,m.estudiante_id,m.grupo_id,m.estado,e.barrio_zona,e.ciudad_origen
-      FROM matriculas m JOIN estudiantes e ON e.id = m.estudiante_id JOIN grupos g ON g.id = m.grupo_id
+      SELECT m.*
+      FROM matriculas_analiticas m JOIN grupos g ON g.id = m.grupo_id
       WHERE ${where}
     ), resumen AS (
-      SELECT count(*) AS total_matriculas,count(DISTINCT estudiante_id) AS participantes_unicos,
+      SELECT count(*) AS total_matriculas,count(DISTINCT participante) AS participantes_unicos,
         count(*) FILTER (WHERE estado = 'activa') AS activas,
         count(*) FILTER (WHERE estado IN ('activa','finalizada')) AS permanecen,
         count(*) FILTER (WHERE estado = 'retirada') AS retirados,
         count(*) FILTER (WHERE estado = 'perdida_cupo') AS perdida_cupo
       FROM filtradas
     ), geografica AS (
-      SELECT barrio_zona,ciudad_origen,count(DISTINCT estudiante_id) AS participantes_unicos
+      SELECT barrio_zona,ciudad_origen,count(DISTINCT participante) AS participantes_unicos
       FROM filtradas GROUP BY barrio_zona,ciudad_origen
-    ), asistencia AS (
+    ), asistencias_actuales AS (
       SELECT count(*) AS total_registros, count(*) FILTER (WHERE a.estado = 'Presente') AS presentes,
         count(*) FILTER (WHERE a.estado = 'Ausente') AS ausentes
       FROM asistencias a JOIN sesiones s ON s.id = a.sesion_id WHERE s.estado = 'realizada'
         AND EXISTS (SELECT 1 FROM filtradas m WHERE m.id = a.matricula_id
-          OR (a.matricula_id IS NULL AND m.estudiante_id = a.estudiante_id AND m.grupo_id = s.grupo_id))
+          OR (a.matricula_id IS NULL AND m.participante = a.estudiante_id::text AND m.id > 0 AND m.grupo_id = s.grupo_id))
+    ), asistencia AS (
+      SELECT a.total_registros + coalesce(h.presentes + h.ausentes, 0) AS total_registros,
+        a.presentes + coalesce(h.presentes, 0) AS presentes, a.ausentes + coalesce(h.ausentes, 0) AS ausentes
+      FROM asistencias_actuales a CROSS JOIN (SELECT sum(presentes) AS presentes, sum(ausentes) AS ausentes FROM filtradas) h
     ), desempeno AS (
-      SELECT count(*) AS evaluaciones_registradas, round(avg(e.puntaje), 2) AS promedio_puntaje,
-        count(*) FILTER (WHERE e.nivel = 'Alto') AS nivel_alto,
-        count(*) FILTER (WHERE e.nivel = 'Intermedio') AS nivel_intermedio,
-        count(*) FILTER (WHERE e.nivel = 'Bajo') AS nivel_bajo
-      FROM evaluaciones e JOIN filtradas m ON m.id = e.matricula_id
+      SELECT count(nivel) AS evaluaciones_registradas,
+        round(avg(CASE nivel WHEN 'Bajo' THEN 1 WHEN 'Intermedio' THEN 2 WHEN 'Alto' THEN 3 END), 2) AS promedio_puntaje,
+        count(*) FILTER (WHERE nivel = 'Alto') AS nivel_alto,
+        count(*) FILTER (WHERE nivel = 'Intermedio') AS nivel_intermedio,
+        count(*) FILTER (WHERE nivel = 'Bajo') AS nivel_bajo
+      FROM filtradas
     ), ocupadas AS (
       SELECT grupo_id,count(*) AS total FROM filtradas WHERE estado = 'activa' GROUP BY grupo_id
     ), programas AS (

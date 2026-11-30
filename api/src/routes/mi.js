@@ -66,7 +66,11 @@ router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, autorizar
     ORDER BY o.fecha DESC, o.id DESC
   `, estudianteId);
 
-  res.json({ estudiante, matriculas, asistenciaResumen, evaluaciones, observaciones });
+  const historico = await db.all(`SELECT h.id,p.nombre AS periodo,g.codigo AS grupo,l.procedencia,
+    h.estado,h.nivel,h.presentes,h.ausentes FROM historico_academico h JOIN periodos p ON p.id = h.periodo_id
+    JOIN grupos g ON g.id = h.grupo_id JOIN migracion_lotes l ON l.id = h.lote_id
+    WHERE h.estudiante_id = $1 ORDER BY p.fecha_inicio DESC,h.id DESC`, estudianteId);
+  res.json({ estudiante, matriculas, asistenciaResumen, evaluaciones, observaciones, historico });
 }));
 
 export default router;

@@ -10,7 +10,7 @@ export const filtrosAcademicos = z.object({
 
 const columnas = {
   periodoId: 'g.periodo_id', programaId: 'g.programa_id', grupoId: 'g.id',
-  genero: 'e.genero', barrioZona: 'e.barrio_zona', ciudadOrigen: 'e.ciudad_origen', estado: 'm.estado'
+  genero: 'm.genero', barrioZona: 'm.barrio_zona', ciudadOrigen: 'm.ciudad_origen', estado: 'm.estado'
 };
 
 export function filtrarAcademico(entrada) {

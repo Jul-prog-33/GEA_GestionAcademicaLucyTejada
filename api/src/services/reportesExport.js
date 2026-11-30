@@ -12,21 +12,19 @@ export async function consultarDatosReporte(db, filtros = {}) {
       per.nombre AS periodo,
       p.nombre AS programa,
       g.codigo AS grupo,
-      e.id AS estudiante_id,
-      e.nombres || ' ' || e.apellidos AS estudiante,
-      e.genero,
-      e.barrio_zona,
-      e.ciudad_origen,
+      m.participante AS estudiante_id,
+      m.estudiante,
+      m.genero,
+      m.barrio_zona,
+      m.ciudad_origen,
       m.estado AS estado_matricula,
-      COALESCE(ev.nivel, 'Sin evaluar') AS nivel_desempeno
-    FROM matriculas m
+      COALESCE(m.nivel, 'Sin evaluar') AS nivel_desempeno
+    FROM matriculas_analiticas m
     JOIN periodos per ON per.id = m.periodo_id
     JOIN grupos g ON g.id = m.grupo_id
     JOIN programas p ON p.id = g.programa_id
-    JOIN estudiantes e ON e.id = m.estudiante_id
-    LEFT JOIN evaluaciones ev ON ev.matricula_id = m.id
     WHERE ${where}
-    ORDER BY per.nombre DESC, p.nombre ASC, e.apellidos ASC, m.id ASC LIMIT 1001
+    ORDER BY per.nombre DESC, p.nombre ASC, m.estudiante ASC, m.id ASC LIMIT 1001
   `, ...params);
 
   if (filas.length > 1000) throw new AppError(422, 'Reduzca el alcance del reporte a 1000 matrículas');
@@ -86,7 +84,7 @@ export function generarPDF({ resumen, filas }) {
     doc.text('Matrículas: ' + resumen.totalRegistros + '  ·  Participantes únicos: ' + resumen.participantesUnicos);
     doc.moveDown();
     for (const fila of filas) {
-      const detalle = columnas.slice(1).map(([key, label]) => label + ': ' + fila[key]).join('  ·  ');
+      const detalle = columnas.slice(1).map(([key, label]) => label + ': ' + (fila[key] ?? '')).join('  ·  ');
       doc.font('Helvetica').fontSize(9);
       if (doc.y + doc.heightOfString(detalle) + 32 > doc.page.height - doc.page.margins.bottom) doc.addPage();
       doc.font('Helvetica-Bold').fontSize(10).text('Matrícula ' + fila.matricula_id);

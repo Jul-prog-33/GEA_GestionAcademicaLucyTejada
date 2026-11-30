@@ -17,6 +17,7 @@ import evaluacionesRoutes from './routes/evaluaciones.js';
 import observacionesRoutes from './routes/observaciones.js';
 import miRoutes from './routes/mi.js';
 import dashboardRoutes from './routes/dashboard.js';
+import migracionRoutes from './routes/migracion.js';
 import reportesRoutes from './routes/reportes.js';
 import { publicadorEventos } from './observers/PublicadorEventos.js';
 import { ObservadorMatricula } from './observers/ObservadorMatricula.js';
@@ -66,6 +67,7 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   app.use('/api/mi', miRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/reportes', reportesRoutes);
+  app.use('/api/migracion', migracionRoutes);
 
   app.use('/api', ofertaRoutes);
   app.use('/api', personasRoutes);

@@ -104,6 +104,12 @@ export async function ejecutarSeed(conexion = db) {
              ($4, $5, $6, 'TEA-2026-2-ADU', 'Salón 402 - Teatro', (SELECT id FROM salones WHERE nombre = 'Salón 402 - Teatro'), 'Miércoles y Viernes 18:00-20:00', 18, 60, 15, 1)
      ON CONFLICT DO NOTHING`, progDanza.id, periodo.id, uEduDanza.id, progTeatro.id, periodo.id, uEduTeatro.id);
 
+    await conexion.run(`INSERT INTO grupos (programa_id,periodo_id,educador_id,codigo,salon,salon_id,
+      horario_texto,edad_minima,edad_maxima,cupos,activo)
+      SELECT $1,p.id,$2,'TEA-2026-1-ADU',s.nombre,s.id,'Viernes 18:00–20:00',18,120,15,0
+      FROM periodos p CROSS JOIN salones s WHERE p.nombre = '2026-1' AND s.nombre = 'Salón 402 - Teatro'
+      ON CONFLICT DO NOTHING`, progTeatro.id, uEduTeatro.id);
+
     await conexion.run(`INSERT INTO horarios_grupo (grupo_id,dia,inicio,fin)
       SELECT g.id, h.dia, h.inicio::time, h.fin::time
       FROM (VALUES ('DAN-2026-2-INF',2,'15:00','17:00'), ('DAN-2026-2-INF',4,'15:00','17:00'),

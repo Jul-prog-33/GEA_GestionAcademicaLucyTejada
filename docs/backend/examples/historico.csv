@@ -1,0 +1,5 @@
+tipo_doc,numero_doc,nombres,apellidos,fecha_nacimiento,genero,barrio_zona,ciudad_origen,grupo_codigo,estado,nivel,presentes,ausentes
+CC,1088300400,Mateo,Ospina,2001-05-14,Masculino,Cuba,Pereira,TEA-2026-1-ADU,finalizada,Alto,14,2
+CC,9900000001,Marina,Coral,1994-02-03,Femenino,Centro,Pereira,TEA-2026-1-ADU,retirada,,7,3
+CC,9900000002,Néstor,Brisa,1990-02-30,Masculino,Centro,Pereira,TEA-2026-1-ADU,finalizada,Intermedio,9,1
+CC,9900000003,Sara,Oliva,2000-06-15,Femenino,,Pereira,GRUPO-INEXISTENTE,finalizada,,8,1

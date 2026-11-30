@@ -1,118 +1,136 @@
-import { parse } from 'csv-parse/sync';
-import { hashPassword, generarClaveTemporal } from './passwords.js';
-import { registrarAuditoria } from './auditoria.js';
+import { z } from 'zod';
+import { db } from '../db/index.js';
+import { AppError } from '../errors.js';
+import { documento, fechaIso, textoCorto } from '../validators.js';
+import { auditarGestion } from './gestion.js';
+import { huella } from './credenciales.js';
 
-export function cargarLoteStaging({ db, loteId, periodoOrigen, procedencia, csvContenido, actor }) {
-  const registros = parse(csvContenido, { columns: true, skip_empty_lines: true, trim: true });
+const cantidad = z.string().regex(/^\d{1,5}$/).transform(Number);
+const filaSchema = documento.extend({
+  grupo_codigo: textoCorto, estado: z.enum(['finalizada','retirada','perdida_cupo']),
+  nombres: textoCorto.optional(), apellidos: textoCorto.optional(),
+  fecha_nacimiento: fechaIso.optional(),
+  genero: z.enum(['Femenino','Masculino','No binario','Prefiere no decir']).optional(),
+  barrio_zona: textoCorto.optional(), ciudad_origen: textoCorto.optional(),
+  nivel: z.enum(['Bajo','Intermedio','Alto']).optional(), presentes: cantidad.optional(), ausentes: cantidad.optional()
+}).refine(row => (row.presentes === undefined) === (row.ausentes === undefined), {
+  path: ['presentes'], message: 'Proporcione ambos totales de asistencia o deje ambos en blanco'
+});
 
-  const insert = db.prepare(`
-    INSERT OR IGNORE INTO migracion_staging (lote_id, fila_numero, periodo_origen, procedencia, datos_crudos_json, estado, errores_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+export const resumenLotes = `SELECT l.id AS lote_id,l.periodo_origen,l.procedencia,
+  count(s.id)::int AS total,count(s.id) FILTER (WHERE s.estado = 'valido')::int AS validos,
+  count(s.id) FILTER (WHERE s.estado = 'error')::int AS errores,
+  count(s.id) FILTER (WHERE s.estado = 'conciliado')::int AS conciliados
+  FROM migracion_lotes l LEFT JOIN migracion_staging s ON s.lote_id = l.id`;
 
-  let validos = 0;
-  let conErrores = 0;
-
-  const tx = db.transaction(() => {
-    registros.forEach((fila, idx) => {
-      const errores = [];
-      if (!fila.numero_doc) errores.push('numero_doc obligatorio');
-      if (!fila.nombres || !fila.apellidos) errores.push('nombres y apellidos obligatorios');
-      if (!fila.fecha_nacimiento) errores.push('fecha_nacimiento obligatoria');
-      if (!fila.correo) errores.push('correo obligatorio');
-      if (fila.password || fila.password_hash) {
-        delete fila.password;
-        delete fila.password_hash;
-      }
-
-      const estado = errores.length === 0 ? 'valido' : 'error';
-      if (estado === 'valido') validos++;
-      else conErrores++;
-
-      insert.run(
-        loteId,
-        idx + 1,
-        periodoOrigen,
-        procedencia,
-        JSON.stringify(fila),
-        estado,
-        errores.length ? JSON.stringify(errores) : null
-      );
-    });
-
-    registrarAuditoria({
-      usuarioId: actor?.id || null,
-      rol: actor?.rol || null,
-      accion: 'MIGRACION_STAGING_CARGADO',
-      recurso: 'migracion_staging',
-      recursoId: loteId,
-      resultado: 'EXITO',
-      detalle: { total: registros.length, validos, conErrores }
-    }, db);
-  });
-
-  tx();
-  return { loteId, total: registros.length, validos, conErrores };
+async function resumen(id) {
+  const row = await db.one(resumenLotes + ' WHERE l.id = $1 GROUP BY l.id', id);
+  if (!row) throw new AppError(404, 'Lote no encontrado');
+  return { ...row, loteId: id, conErrores: row.errores };
 }
 
-export function conciliarLoteStaging({ db, loteId, actor }) {
-  const filas = db.prepare(`
-    SELECT * FROM migracion_staging WHERE lote_id = ? AND estado = 'valido' ORDER BY fila_numero ASC
-  `).all(loteId);
-
-  const politica = db.prepare('SELECT version FROM politicas_privacidad WHERE vigente = 1 LIMIT 1').get();
-  let conciliados = 0;
-
-  const tx = db.transaction(() => {
-    for (const row of filas) {
-      const d = JSON.parse(row.datos_crudos_json);
-      const correo = d.correo.toLowerCase();
-
-      // Nunca se migran contraseñas: se genera clave temporal con cambio obligatorio
-      let user = db.prepare('SELECT id FROM usuarios WHERE correo = ?').get(correo);
-      if (!user) {
-        const infoU = db.prepare(`
-          INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave)
-          VALUES (?, ?, 'estudiante', ?, ?, 1, 1)
-        `).run(correo, hashPassword(generarClaveTemporal()), d.nombres, d.apellidos);
-        user = { id: infoU.lastInsertRowid };
+async function validarFilas(id, periodo, paraConciliar = false) {
+  const rows = await db.all('SELECT * FROM migracion_staging WHERE lote_id = $1 ORDER BY fila_numero FOR UPDATE', id);
+  const referencias = new Map();
+  const candidatas = [];
+  for (const row of rows) {
+    if (row.estado === 'conciliado') continue;
+    const campos = Object.fromEntries(Object.entries(JSON.parse(row.datos_crudos_json)).filter(([, valor]) => valor !== ''));
+    const parsed = filaSchema.safeParse(campos);
+    const errores = [];
+    let grupo, estudiante;
+    if (parsed.success) {
+      const d = parsed.data;
+      const clave = JSON.stringify([d.tipo_doc,d.numero_doc,d.grupo_codigo]);
+      if (referencias.has(clave)) errores.push('Identidad y grupo duplicados en la fila ' + referencias.get(clave));
+      else referencias.set(clave, row.fila_numero);
+      grupo = await db.one(`SELECT g.id FROM grupos g JOIN periodos p ON p.id = g.periodo_id
+        WHERE g.codigo = $1 AND p.id = $2 AND p.estado = 'closed'`, d.grupo_codigo, periodo.id);
+      if (!grupo) errores.push('El grupo no pertenece al periodo cerrado de origen');
+      if (grupo && await db.one(`SELECT h.id FROM historico_academico h JOIN historico_identidades i ON i.id = h.identidad_id
+        WHERE h.grupo_id = $1 AND i.tipo_doc = $2 AND i.numero_doc = $3`, grupo.id, d.tipo_doc, d.numero_doc)) {
+        errores.push('El registro histórico ya existe');
       }
+      const existente = await db.one('SELECT id,fecha_nacimiento FROM estudiantes WHERE tipo_doc = $1 AND numero_doc = $2', d.tipo_doc, d.numero_doc);
+      if (existente && d.fecha_nacimiento && d.fecha_nacimiento !== existente.fecha_nacimiento) {
+        errores.push('La fecha de nacimiento no coincide con la identidad registrada');
+      }
+      if (d.fecha_nacimiento && d.fecha_nacimiento > periodo.fecha_fin) errores.push('La fecha de nacimiento es posterior al periodo');
+      if (existente && d.fecha_nacimiento === existente.fecha_nacimiento) {
+        estudiante = existente.id;
+        if (grupo && await db.one('SELECT id FROM matriculas WHERE estudiante_id = $1 AND grupo_id = $2 LIMIT 1', estudiante, grupo.id)) {
+          errores.push('Ya existe una matrícula para el estudiante en este grupo');
+        }
+      }
+    } else errores.push(...parsed.error.issues.map(issue => 'Campo inválido: ' + issue.path.join('.')));
+    await db.run('UPDATE migracion_staging SET estado = $1, errores_json = $2 WHERE id = $3',
+      errores.length ? 'error' : 'valido', errores.length ? JSON.stringify(errores) : null, row.id);
+    if (!errores.length && paraConciliar) candidatas.push({ row, d: parsed.data, grupo, estudiante });
+  }
+  return candidatas;
+}
 
-      db.prepare(`
-        INSERT OR IGNORE INTO estudiantes (
-          usuario_id, acudiente_id, tipo_doc, numero_doc, nombres, apellidos,
-          fecha_nacimiento, genero, telefono, direccion, barrio_zona, ciudad_origen, acepto_privacidad_version
-        ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        user.id,
-        d.tipo_doc || 'CC',
-        d.numero_doc,
-        d.nombres,
-        d.apellidos,
-        d.fecha_nacimiento,
-        d.genero || 'Prefiere no decir',
-        d.telefono || null,
-        d.direccion || 'Sin dirección',
-        d.barrio_zona || 'Centro',
-        d.ciudad_origen || 'Pereira',
-        politica.version
-      );
+async function contexto(id) {
+  const lote = await db.one('SELECT * FROM migracion_lotes WHERE id = $1 FOR UPDATE', id);
+  if (!lote) throw new AppError(404, 'Lote no encontrado');
+  const periodo = await db.one("SELECT id,fecha_fin FROM periodos WHERE nombre = $1 AND estado = 'closed' FOR SHARE", lote.periodo_origen);
+  if (!periodo) throw new AppError(409, 'El periodo de origen debe estar cerrado');
+  return periodo;
+}
 
-      db.prepare("UPDATE migracion_staging SET estado = 'conciliado' WHERE id = ?").run(row.id);
-      conciliados++;
+export function cargarLoteStaging(req, { loteId, periodoOrigen, procedencia }, registros) {
+  return db.transaction(async () => {
+    const digest = huella(JSON.stringify(registros));
+    const nuevo = await db.one(`INSERT INTO migracion_lotes (id,periodo_origen,procedencia,huella,usuario_id)
+      VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING RETURNING id`, loteId, periodoOrigen, procedencia, digest, req.user.id);
+    const periodo = await contexto(loteId);
+    if (!nuevo) {
+      if (!await db.one('SELECT id FROM migracion_lotes WHERE id = $1 AND periodo_origen = $2 AND procedencia = $3 AND huella = $4',
+        loteId, periodoOrigen, procedencia, digest)) throw new AppError(409, 'El identificador de lote pertenece a otro archivo');
+      return resumen(loteId);
     }
-
-    registrarAuditoria({
-      usuarioId: actor?.id || null,
-      rol: actor?.rol || null,
-      accion: 'MIGRACION_CONCILIADA',
-      recurso: 'migracion_staging',
-      recursoId: loteId,
-      resultado: 'EXITO',
-      detalle: { conciliados }
-    }, db);
+    for (const [idx, fila] of registros.entries()) {
+      await db.run(`INSERT INTO migracion_staging (lote_id,fila_numero,periodo_origen,procedencia,datos_crudos_json)
+        VALUES ($1,$2,$3,$4,$5)`, loteId, idx + 1, periodoOrigen, procedencia, JSON.stringify(fila));
+    }
+    await validarFilas(loteId, periodo);
+    const stats = await resumen(loteId);
+    await auditarGestion(req,'LOTE_CARGADO','migracion',loteId,{ total: stats.total, errores: stats.errores });
+    return stats;
   });
+}
 
-  tx();
-  return { loteId, conciliados };
+export function corregirLote(req, id, correcciones) {
+  return db.transaction(async () => {
+    const periodo = await contexto(id);
+    for (const { numero, datos } of correcciones) {
+      const result = await db.run(`UPDATE migracion_staging SET datos_crudos_json = $1 WHERE lote_id = $2
+        AND fila_numero = $3 AND estado <> 'conciliado'`, JSON.stringify(datos), id, numero);
+      if (!result.rowCount) throw new AppError(409, 'La fila no existe o ya está conciliada');
+    }
+    await validarFilas(id, periodo);
+    const stats = await resumen(id);
+    await auditarGestion(req, 'LOTE_REVALIDADO', 'migracion', id, { filas: correcciones.map(f => f.numero), errores: stats.errores });
+    return stats;
+  });
+}
+
+export function conciliarLoteStaging(req, id) {
+  return db.transaction(async () => {
+    await db.run('SELECT pg_advisory_xact_lock(731042)');
+    const periodo = await contexto(id);
+    const candidatas = await validarFilas(id, periodo, true);
+    for (const { row, d, grupo, estudiante } of candidatas) {
+      const identidad = await db.one(`INSERT INTO historico_identidades (tipo_doc,numero_doc) VALUES ($1,$2)
+        ON CONFLICT (tipo_doc,numero_doc) DO UPDATE SET numero_doc = excluded.numero_doc RETURNING id`, d.tipo_doc, d.numero_doc);
+      await db.run(`INSERT INTO historico_academico (lote_id,staging_id,identidad_id,grupo_id,periodo_id,estudiante_id,
+        nombres,apellidos,fecha_nacimiento,genero,barrio_zona,ciudad_origen,estado,nivel,presentes,ausentes)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, id,row.id,identidad.id,grupo.id,periodo.id,
+        estudiante,d.nombres,d.apellidos,d.fecha_nacimiento,d.genero,d.barrio_zona,d.ciudad_origen,d.estado,d.nivel,d.presentes,d.ausentes);
+      await db.run("UPDATE migracion_staging SET estado = 'conciliado' WHERE id = $1", row.id);
+    }
+    const stats = await resumen(id);
+    await auditarGestion(req, 'LOTE_CONCILIADO', 'migracion', id, { incorporados: candidatas.length, errores: stats.errores });
+    return { ...stats, incorporados: candidatas.length };
+  });
 }
