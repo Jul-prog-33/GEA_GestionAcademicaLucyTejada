@@ -35,7 +35,7 @@ npx playwright install chromium
 node infra/browser/acceptance.mjs
 ```
 
-Set `GEA_BROWSER_URL` to the isolated application URL and `GEA_DISPOSABLE_MUTATIONS=1` only with a disposable database and fictional seed. Set `GEA_MAILPIT_URL` to the isolated Mailpit instance to exercise invitation acceptance. Set `GEA_BROWSER_CAPTURES` to capture role entry screens. The script never captures login, MFA, or recovery screens.
+Set `GEA_BROWSER_URL` to the isolated application URL and `GEA_DISPOSABLE_MUTATIONS=1` only with a disposable database and fictional seed. Set `GEA_MAILPIT_URL` to the isolated Mailpit instance to exercise invitation acceptance, MFA enrollment and replacement. Set `GEA_REPORTING_ACCEPTANCE=1` to verify the three aggregate downloads with the isolated reporting worker running. Set `GEA_BROWSER_CAPTURES` to capture role entry screens. The script never captures login, MFA, or recovery screens.
 
 ## Academic API
 

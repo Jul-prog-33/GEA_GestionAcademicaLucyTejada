@@ -5,7 +5,7 @@ import { useCarga } from '../hooks.js';
 const empty = { periodoId: '', programaId: '', grupoId: '', genero: '', barrioZona: '', ciudadOrigen: '', estado: '' };
 export const academicFilters = empty;
 
-export default function FiltrosAcademicos({ value, onChange, assigned = false, periods, programs }) {
+export default function FiltrosAcademicos({ value, onChange, assigned = false, formLayout = false, periods, programs }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [kept, setKept] = useState(null);
@@ -22,14 +22,13 @@ export default function FiltrosAcademicos({ value, onChange, assigned = false, p
     onChange({ ...value, ...(dependent && { grupoId: '' }), [key]: selection });
   }
 
-  return <div className="filter-strip">
+  return <div className={formLayout ? "form-grid report-filters" : "filter-strip"}>
     <label>Periodo académico <select value={value.periodoId} onChange={e => update('periodoId', e.target.value)}>
       <option value="">Todos</option>{periods?.map(row => <option key={row.id} value={row.id}>{row.nombre}</option>)}
     </select></label>
     <label>Programa <select value={value.programaId} onChange={e => update('programaId', e.target.value)}>
       <option value="">Todos</option>{programs?.map(row => <option key={row.id} value={row.id}>{row.nombre}</option>)}
     </select></label>
-    <label>Buscar grupo <input value={search} maxLength={120} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>
     <label>{assigned ? 'Grupo asignado' : 'Grupo'} <select value={value.grupoId} onChange={e => {
       setKept(options.find(group => String(group.id) === e.target.value) ?? kept);
       update('grupoId', e.target.value);
@@ -38,10 +37,15 @@ export default function FiltrosAcademicos({ value, onChange, assigned = false, p
       {retained && <option value={kept.id}>{kept.codigo} · {kept.programa_nombre}</option>}
       {options.map(group => <option key={group.id} value={group.id}>{group.codigo} · {group.programa_nombre} · {group.periodo}</option>)}
     </select></label>
-    <button type="button" className="btn secondary" disabled={page === 1 || groups.cargando}
-      onClick={() => setPage(page - 1)}>Grupos anteriores</button>
-    <button type="button" className="btn secondary" disabled={groups.cargando || options.length !== 25}
-      onClick={() => setPage(page + 1)}>Más grupos</button>
+    <details className="catalog-search"><summary>Buscar en el catálogo de grupos</summary>
+      <label>Buscar grupo <input value={search} maxLength={120} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>
+      <div className="pagination">
+        <button type="button" className="btn secondary" disabled={page === 1 || groups.cargando}
+          onClick={() => setPage(page - 1)}>Anterior</button>
+        <button type="button" className="btn secondary" disabled={groups.cargando || options.length !== 25}
+          onClick={() => setPage(page + 1)}>Siguiente</button>
+      </div>
+    </details>
     {groups.error && <p role="alert">{groups.error}</p>}
     <label>Género <select value={value.genero} onChange={e => update('genero', e.target.value)}>
       <option value="">Todos</option>{['Femenino', 'Masculino', 'No binario', 'Prefiere no decir'].map(item => <option key={item}>{item}</option>)}

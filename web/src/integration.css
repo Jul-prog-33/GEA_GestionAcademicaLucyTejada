@@ -33,3 +33,8 @@ dialog::backdrop { background: #173b3866; }
 .acceso-form .panel code { overflow-wrap: anywhere; }
 .registro-form { width: min(570px, 100%); }
 .filter-strip label, .table-tools label { flex-wrap: wrap; max-width: 100%; }
+.report-filters { margin-bottom: 18px; }
+.report-filters .catalog-search { grid-column: 1 / -1; }
+.report-filters select, .report-filters input { width: 100%; }
+.export-formats { border: 0; margin: 16px 0; padding: 0; }
+.export-formats legend { font-weight: 650; margin-bottom: 10px; }

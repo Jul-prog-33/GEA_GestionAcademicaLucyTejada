@@ -18,11 +18,12 @@ export default function Reportes() {
   const [filters, setFilters] = useState(academicFilters);
   const [kind, setKind] = useState(strategic ? 'agregado' : 'detallado');
   const [page, setPage] = useState(1);
+  const [format, setFormat] = useState('xlsx');
   const [busy, setBusy] = useState(false);
   const [download, setDownload] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [applied, setApplied] = useState(() => assigned ? null : { tipo: kind });
+  const [applied, setApplied] = useState(null);
   const periods = useCarga(signal => apiFetch('/periodos?limite=100', { signal }), []);
   const programs = useCarga(signal => apiFetch('/programas?limite=100', { signal }), []);
   const previewQuery = applied && new URLSearchParams(applied).toString();
@@ -68,26 +69,55 @@ export default function Reportes() {
   const report = preview.cargando ? null : preview.datos;
   const columns = report?.tipo === 'agregado' ? aggregate : detail;
   return <>
-    <header className="page-title"><div><h1>{strategic ? 'Reportes estratégicos' : 'Reportes académicos'}</h1>
+    <header className="page-title"><div><div className="eyebrow">Centro Cultural Lucy Tejada</div><h1>Reportes y exportaciones</h1>
       <p>Consulta indicadores y descarga documentos generados por GEA.</p></div></header>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <section className="panel">
-      <header className="panel-head"><h2>Filtros y formato</h2></header>
-      <FiltrosAcademicos value={filters} onChange={setFilters} assigned={assigned} periods={periods.datos} programs={programs.datos} />
-      {(periods.error || programs.error) && <p role="alert">{periods.error || programs.error}</p>}
-      <div className="actions">
-        {!strategic && <label>Tipo de reporte <select value={kind} onChange={e => setKind(e.target.value)}>
-          <option value="detallado">Detallado</option><option value="agregado">Agregado</option>
-        </select></label>}
-        <button className="btn secondary" disabled={assigned && !filters.grupoId}
-          onClick={() => setApplied({ ...values(), tipo: kind })}>Consultar vista previa</button>
-        {['csv', 'xlsx', 'pdf'].map(format => <button className="btn primary" key={format}
-          disabled={busy || (assigned && !filters.grupoId)} onClick={() => generate(format)}>
-          <Icon name="download" /> {format.toUpperCase()}</button>)}
-      </div>
-    </section>
-    <section className="panel table-panel" aria-label="Vista previa">
+    <div className="detail-grid">
+      <section className="panel">
+        <header className="panel-head"><div><h2>Configurar reporte</h2>
+          <p>{strategic ? 'Indicadores agregados de la actividad académica.' : 'Selecciona el alcance académico del reporte.'}</p></div></header>
+        <FiltrosAcademicos value={filters} onChange={setFilters} assigned={assigned} formLayout periods={periods.datos} programs={programs.datos} />
+        {(periods.error || programs.error) && <p role="alert">{periods.error || programs.error}</p>}
+        <div className="actions">
+          {!strategic && <label>Tipo de reporte <select value={kind} onChange={e => setKind(e.target.value)}>
+            <option value="detallado">Detallado</option><option value="agregado">Agregado</option>
+          </select></label>}
+          <button className="btn secondary" disabled={assigned && !filters.grupoId}
+            onClick={() => setApplied({ ...values(), tipo: kind })}>Consultar vista previa</button>
+        </div>
+        <fieldset className="export-formats">
+          <legend>Formato de exportación</legend>
+          <div className="level-choices">
+            {['csv', 'xlsx', 'pdf'].map(item => <button type="button" className={'level' + (item === format ? ' active' : '')}
+              key={item} aria-pressed={item === format} onClick={() => setFormat(item)}>
+              <Icon name="file" /> {item.toUpperCase()}</button>)}
+          </div>
+        </fieldset>
+        <button className="btn primary" disabled={busy || (assigned && !filters.grupoId)} onClick={() => generate(format)}>
+          <Icon name="download" /> {busy ? 'Solicitando…' : 'Solicitar reporte'}
+        </button>
+      </section>
+      <section className="panel">
+        <header className="panel-head"><div><h2>Mis reportes</h2><p>Consulta el estado antes de descargar.</p></div><button className="btn ghost" onClick={history.recargar}>Actualizar</button></header>
+        {history.cargando && !history.datos && <p role="status">Cargando historial…</p>}
+        {history.error && <p role="alert">{history.error}</p>}
+        {history.datos?.length === 0 && <p className="empty">No hay reportes en esta página.</p>}
+        <div className="job-list">{history.datos?.map(job => <article className="job" key={job.id}>
+          <span className="file-icon"><Icon name="file" /></span>
+          <div><strong>{job.formato.toUpperCase()} · {job.tipo}</strong><p>{new Date(job.creado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}</p>
+            {job.error && <p>{job.error}</p>}</div>
+          <span className={'pill ' + (job.estado === 'listo' ? 'success' : 'neutral')}>{statuses[job.estado]}</span>
+          {job.estado === 'listo' && <button className="btn secondary" disabled={Boolean(download)}
+            onClick={() => saveFile(job)}>{download === job.id ? 'Descargando…' : 'Descargar'}</button>}
+        </article>)}</div>
+        <div className="table-footer"><span>Página {page}</span><div className="pagination">
+          <button className="btn secondary" disabled={page === 1 || history.cargando} onClick={() => setPage(page - 1)}>Anterior</button>
+          <button className="btn secondary" disabled={history.cargando || history.datos?.length !== limit} onClick={() => setPage(page + 1)}>Siguiente</button>
+        </div></div>
+      </section>
+    </div>
+    {applied && <section className="panel table-panel" aria-label="Vista previa">
       <div className="table-tools"><h2>Vista previa</h2>
         {report && <p>{report.resumen.totalRegistros} matrículas · {report.resumen.participantesUnicos} participantes únicos</p>}</div>
       {preview.cargando ? <p className="empty" role="status">Consultando reporte…</p> : preview.error ?
@@ -98,24 +128,6 @@ export default function Reportes() {
             <tbody>{report.filas.map((row, index) => <tr key={row.matricula_id ?? index}>
               {columns.map(([key]) => <td key={key}>{row[key] ?? '—'}</td>)}</tr>)}</tbody>
           </table></div> : <p className="empty">Sin datos para los filtros seleccionados.</p>}
-    </section>
-    <section className="panel">
-      <header className="panel-head"><h2>Historial de reportes</h2><button className="btn ghost" onClick={history.recargar}>Actualizar</button></header>
-      {history.cargando && !history.datos && <p role="status">Cargando historial…</p>}
-      {history.error && <p role="alert">{history.error}</p>}
-      {history.datos?.length === 0 && <p className="empty">No hay reportes en esta página.</p>}
-      <div className="job-list">{history.datos?.map(job => <article className="job" key={job.id}>
-        <span className="file-icon"><Icon name="file" /></span>
-        <div><strong>{job.formato.toUpperCase()} · {job.tipo}</strong><p>{new Date(job.creado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}</p>
-          {job.error && <p>{job.error}</p>}</div>
-        <span className={'pill ' + (job.estado === 'listo' ? 'success' : 'neutral')}>{statuses[job.estado]}</span>
-        {job.estado === 'listo' && <button className="btn secondary" disabled={Boolean(download)}
-          onClick={() => saveFile(job)}>{download === job.id ? 'Descargando…' : 'Descargar'}</button>}
-      </article>)}</div>
-      <div className="table-footer"><span>Página {page}</span><div className="pagination">
-        <button className="btn secondary" disabled={page === 1 || history.cargando} onClick={() => setPage(page - 1)}>Anterior</button>
-        <button className="btn secondary" disabled={history.cargando || history.datos?.length !== limit} onClick={() => setPage(page + 1)}>Siguiente</button>
-      </div></div>
-    </section>
+    </section>}
   </>;
 }
