@@ -2,13 +2,13 @@
 
 GEA manages the academic offer, enrollment, attendance, evaluations, observations, notifications, strategic indicators, and historical records for the Centro Cultural Lucy Tejada.
 
-[OpenAPI 3.1](docs/backend/openapi.json) · [Backend implementation status](docs/backend/IMPLEMENTATION_STATUS.md) · [Frontend implementation status](docs/frontend/IMPLEMENTATION_STATUS.md)
+[OpenAPI 3.1](docs/backend/openapi.json) · [Backend implementation status](docs/backend/IMPLEMENTATION_STATUS.md) · [Frontend implementation status](docs/frontend/IMPLEMENTATION_STATUS.md) · [Visual acceptance checklist](docs/frontend/ACEPTACION_VISUAL.md)
 
 ## Development
 
 ```sh
-docker compose up --build -d
-docker compose --profile demo run --rm seed
+docker compose -p gea-final up --build -d --force-recreate --wait
+docker compose -p gea-final --profile demo run --rm seed
 curl -fsS http://localhost:8080/api/ready
 ```
 
@@ -76,9 +76,9 @@ npm test
 npm run build
 ```
 
-The k6 scenario covers 200 fictional users, 800 historical enrollments, 180 pre-existing current enrollments, dashboard reads, 20 contenders for 10 seats, and four asynchronous downloads across Dirección aggregate reports and educator reports for an assigned group. It measures report completion from submission until availability. The four-second p95 thresholds apply separately to HTTP and completion latency. Run the load seed against a disposable demo database with the demo seed already applied.
+The k6 scenario covers 200 fictional users, 800 historical enrollments, 180 pre-existing current enrollments, dashboard reads, 20 contenders for 10 seats, and four asynchronous downloads across Dirección aggregate reports and educator reports for an assigned group. It measures report completion from submission until availability. The four-second p95 thresholds apply separately to HTTP and completion latency. Set DATABASE_URL to a disposable database with the demo seed already applied. Run a separate API and report worker against that database and point BASE_URL at that API.
 
 ```sh
-docker compose exec -T api node api/src/db/seed-load.js
+node api/src/db/seed-load.js
 BASE_URL=http://localhost:8080 k6 run infra/load/academico.js
 ```

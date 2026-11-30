@@ -1,31 +1,25 @@
 # Frontend implementation status
 
-Development branch `desarrollo/frontend-final`. Backend baseline `c90655247bc50a4a02614a8fa5827bcd85889611`.
+Branch `desarrollo/frontend-final`. Reviewed baseline `485127a`.
 
-## Integrated
+## Integrated in this revision
 
-- Supplied visual tokens, branding and icons, authenticated navigation scoped by role, and the supplied split access layout. Login includes password visibility and a direct link to account recovery.
-- Expired-session cleanup and cancellable API requests. TI audit and delivery monitoring use real filters and pagination.
-- Guardians can register and edit minors, authorize the current privacy policy individually, and view linked academic histories.
-- Administrative classroom and educator lists, forms and pagination. Classrooms can be activated and deactivated. Academic periods can be created, edited, activated and closed.
-- Educators can request reports for assigned groups. Administrative users can select detailed or aggregate reports, and Dirección receives aggregate reports. Job history and downloads use the report API.
-
-## Backend corrections
-
-- Group capacity edits check enrollments after locking the group. A regression covers concurrent enrollment and capacity reduction.
-- A cancelled or rescheduled recurring session frees its original individual occurrence. Migration 019 records the original slot for new reschedules.
-- Historical imports use normalized document numbers across staged and existing records. The canonical group sessions endpoint enforces group scope. The legacy URL remains supported.
+- Administrative and strategic dashboards now use the approved metric cards, charts, geographic rankings, and six-indicator composition. Period and program filters call the real dashboard API, and Dirección retains aggregate report access.
+- Administrative student and guardian directories use server-side search, status filters and pagination. The forms implement assisted registration and permitted profile changes. The student form supports a guardian selector and the adulthood invitation workflow.
+- Program and group management use the approved table and dialog components. Program deactivation requires confirmation. Groups support creation, editing, activation and structured weekly schedules. Educators can view their assigned groups. Scheduling and capacity decisions remain on the API.
+- Student and guardian landing pages use the supplied welcome composition. Upcoming classes come from the scoped sessions endpoint, and guardians can select a represented minor.
+- The profile uses the approved profile banner and personal and contact sections. The sidebar uses role-specific navigation groups and is excluded from keyboard navigation while closed on mobile.
 
 ## Verification
 
-- Migration and seed succeeded on disposable PostgreSQL. The suite passed 23 API tests and 14 frontend tests. Vite production builds and Redocly validation passed. The dependency audit reported zero vulnerabilities.
-- Chromium verified login, navigation, resizing to 390, 768 and 1440 CSS pixels, and logout for estudiante, acudiente, educador, administrativo and dirección. The student was denied access to audit. TI login returned HTTP 401 in the regression database. A clean Compose seed verified login with TOTP, access to audit (HTTP 200), and logout (HTTP 204) via the API.
-- Docker Compose development build ran npm ci. PostgreSQL, Nginx, API, Mailpit, and both workers reached readiness. GET /api/ready returned HTTP 200.
-- k6 reached 200 virtual users. Four aggregate and detailed exports in CSV, XLSX, and PDF downloaded successfully. Ten enrollments succeeded and ten were denied because capacity was reached. The HTTP p95 of 4.31 s and report completion p95 of 9.80 s exceeded the 4 s thresholds.
-- Browser captures for login, guardian and Dirección are in [capturas](capturas/). The login captures predate the final visual adjustment. The final login bundle compiled and was served by the development stack.
+- The full suite passed 23 backend tests and 15 frontend tests with a disposable PostgreSQL database. The dependency audit found zero vulnerabilities. Vite production build passed. OpenAPI validation passed with three warnings on the existing metadata and health operations.
+- Chromium signed in as all six roles and verified protected routes on direct navigation and refresh, mobile menu open and close with Escape, and no document overflow at 1440, 768 and 390 px. It also exercised guardian selection and the program and group dialogs. The test completed without page exceptions. Mutations were exercised by the integration suites where covered.
+- The `gea-final` development stack used the existing PostgreSQL volume and passed readiness checks at port 8080. Chromium loaded the rebuilt bundle. Screenshots are in [capturas](capturas/) and comparison status is in the [67-reference checklist](ACEPTACION_VISUAL.md).
+- The mixed k6 workload used a disposable PostgreSQL database, a local API and the separate reporting process. It reached 200 users, executed 6,423 HTTP requests with no unexpected status, downloaded four detailed and aggregate reports, and confirmed ten enrollments while rejecting ten for capacity. HTTP p95 was 3.78 s, dashboard p95 1.19 s, and report completion p95 3.43 s. Login p95 was 5.01 s and exceeded its 4 s threshold. The workload and thresholds were unchanged.
 
 ## Remaining
 
-- Complete the approved screen-by-screen design comparison, student and guardian administration, group and enrollment management, and the rest of the workflow acceptance matrix.
-- Complete educator evaluations and revisions, agenda and offer workflows, dashboard filters, MFA setup and recovery UX, and the TI account, privacy and historical reconciliation interfaces.
-- Complete the ownership-scoped upcoming-sessions endpoint and the production Compose checks. The load latency thresholds remain open.
+- Complete the remaining screen-by-screen design migration and visual comparisons. The dashboard comparison found remaining differences in typography and graphic details. Several legacy screens still depend on the previous CSS.
+- Finish enrollment administration and per-minor offer, the detailed group and educator session, attendance and evaluation interfaces, academic histories, remaining academic settings, report layouts, and TI user, privacy and historical reconciliation screens.
+- Finish authentication lifecycle screens including MFA QR, recovery codes and their browser acceptance. Complete end-to-end mutation verification for all roles.
+- Investigate login latency under concurrent load and repeat the load acceptance on the target deployment.
