@@ -15,3 +15,9 @@
 .auth-credential-actions { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px; }
 .auth-credential-actions a { text-decoration: none; }
 .auth-links { display: grid; gap: 6px; margin-top: 22px; }
+
+a.btn { text-decoration: none; }
+.table-panel tbody th { background: transparent; text-align: left; }
+@media (max-width: 900px) {
+  .sidebar[inert] { visibility: hidden; }
+}
