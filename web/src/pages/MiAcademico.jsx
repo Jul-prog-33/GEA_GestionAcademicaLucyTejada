@@ -74,7 +74,7 @@ export default function MiAcademico() {
         <section className="panel">
           <header className="panel-head"><h2>Información académica</h2></header>
           <div className="quick-list">
-            <Link className="btn ghost" to="/matriculas"><Icon name="book" /> Oferta y matrículas</Link>
+            <Link className="btn ghost" to={guardian && student ? "/matriculas?menor=" + student.id : "/matriculas"}><Icon name="book" /> Oferta y matrículas</Link>
             {student && <Link className="btn ghost" to={'/hoja-vida/' + student.id}><Icon name="file" /> Hoja de vida</Link>}
             {guardian && <Link className="btn ghost" to="/menores"><Icon name="users" /> Menores a cargo</Link>}
             <Link className="btn ghost" to="/perfil"><Icon name="user" /> Mi perfil</Link>

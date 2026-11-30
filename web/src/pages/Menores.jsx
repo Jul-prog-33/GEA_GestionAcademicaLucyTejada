@@ -1,76 +1,123 @@
-import { useEffect,useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import { useCarga } from '../hooks.js';
+import { Icon } from '../icons.js';
 
-const contacto={nombres:'Nombres',apellidos:'Apellidos',telefono:'Teléfono',direccion:'Dirección',barrio_zona:'Barrio o zona',ciudad_origen:'Ciudad de origen'};
-const identidad={tipo_doc:'Tipo de documento',numero_doc:'Número de documento',fecha_nacimiento:'Fecha de nacimiento'};
+const contact = { nombres: 'Nombres', apellidos: 'Apellidos', telefono: 'Teléfono', direccion: 'Dirección', barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen' };
+const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'Número de documento', fecha_nacimiento: 'Fecha de nacimiento' };
 
 export default function Menores() {
-  const [lista,setLista]=useState(null);
-  const [politica,setPolitica]=useState(null);
-  const [form,setForm]=useState(null);
-  const [seleccion,setSeleccion]=useState(null);
-  const [acepta,setAcepta]=useState(false);
-  const [error,setError]=useState('');
-  const [mensaje,setMensaje]=useState('');
-  const [ocupado,setOcupado]=useState(false);
-  const [revision,setRevision]=useState(0);
-  useEffect(()=>{
-    const abort=new AbortController();
-    Promise.all(['/mi/estudiantes','/privacidad/vigente'].map(path=>apiFetch(path,{signal:abort.signal})))
-      .then(([personas,policy])=>{if(!abort.signal.aborted){setLista(personas);setPolitica(policy);}})
-      .catch(e=>{if(!abort.signal.aborted)setError(e.message);});
-    return ()=>abort.abort();
-  },[revision]);
+  const dialog = useRef(null);
+  const [query, setQuery] = useSearchParams();
+  const minors = useCarga(signal => apiFetch('/mi/estudiantes', { signal }), []);
+  const policy = useCarga(signal => apiFetch('/privacidad/vigente', { signal }), []);
+  const [action, setAction] = useState(null);
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function editar(persona=null) {
-    setSeleccion(persona?.id??null);
-    setForm(persona ? Object.fromEntries([...Object.keys(contacto),'genero'].map(k=>[k,persona[k]??''])) : {});
-    setAcepta(false);
-    setMensaje('');
+  function open(person = null, mode = 'edit') {
     setError('');
+    setNotice('');
+    setAccepted(false);
+    setAction({ person, mode, values: person ? Object.fromEntries([...Object.keys(contact), 'genero'].map(key => [key, person[key] ?? ''])) : {} });
   }
-  async function operar(autorizar=false) {
-    if (ocupado) return;
-    setOcupado(true);setError('');setMensaje('');
-    const path='/mi/estudiantes'+(seleccion?'/'+seleccion:'');
-    const permiso={version:politica.version,aceptaPrivacidad:acepta};
+
+  useEffect(() => {
+    const requested = minors.datos?.find(person => String(person.id) === query.get('autorizar'));
+    if (requested && policy.datos) {
+      open(requested, 'authorize');
+      setQuery({}, { replace: true });
+    }
+  }, [query, minors.datos, policy.datos, setQuery]);
+
+  useEffect(() => {
+    if (action && !dialog.current.open) dialog.current.showModal();
+  }, [action]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    const { person, mode, values } = action;
+    const consent = { version: policy.datos?.version, aceptaPrivacidad: accepted };
+    if ((!person || mode === 'authorize') && (!consent.version || !accepted)) return;
+    const path = '/mi/estudiantes' + (person ? '/' + person.id : '');
+    setBusy(true);
+    setError('');
     try {
-      await apiFetch(path+(autorizar?'/autorizar':''),{
-        method:seleccion && !autorizar?'PATCH':'POST',
-        body:autorizar?permiso:seleccion?form:{...form,...permiso}
+      await apiFetch(path + (mode === 'authorize' ? '/autorizar' : ''), {
+        method: person && mode !== 'authorize' ? 'PATCH' : 'POST',
+        body: mode === 'authorize' ? consent : person ? values : { ...values, ...consent }
       });
-      setMensaje(autorizar?'Autorización registrada.':seleccion?'Datos actualizados.':'Menor registrado.');
-      if(!autorizar)setForm(null);
-      setRevision(v=>v+1);
-    } catch(e){setError(e.message);}
-    finally{setOcupado(false);}
+      dialog.current.close();
+      setNotice(mode === 'authorize' ? 'Autorización registrada.' : person ? 'Datos actualizados.' : 'Menor registrado.');
+      minors.recargar();
+    } catch (err) {
+      setError(err.message);
+      if (err.status === 409) policy.recargar();
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section className="stack">
-    <div className="page-title"><h1>Menores a cargo</h1><button className="btn primary" disabled={!politica||ocupado} onClick={()=>editar()}>Registrar menor</button></div>
-    {error && <p role="alert">{error}</p>}
-    {error && !lista && <button className="btn secondary" onClick={()=>{setError('');setRevision(v=>v+1);}}>Reintentar</button>}
-    {mensaje && <p role="status">{mensaje}</p>}
-    {!lista && !error && <p role="status">Cargando menores…</p>}
-    {lista?.length===0 && <p>No tienes menores vinculados.</p>}
-    {lista?.map(p=><article key={p.id} className="panel panel-head">
-      <h2>{p.nombres} {p.apellidos}</h2>
-      <div className="actions"><Link className="btn secondary" to={'/hoja-vida/'+p.id}>Hoja de vida</Link>
-        <button className="btn secondary" disabled={ocupado} onClick={()=>editar(p)}>Gestionar datos</button></div>
-    </article>)}
-    {form && <form className="panel form-grid" onSubmit={e=>{e.preventDefault();operar();}}>
-      {Object.entries(seleccion?contacto:{...identidad,...contacto}).map(([k,label])=><label key={k} className="field">{label}
-        <input type={k==='fecha_nacimiento'?'date':k==='telefono'?'tel':'text'} required value={form[k]??''}
-          onChange={e=>setForm({...form,[k]:e.target.value})} /></label>)}
-      <label className="field">Género<select required value={form.genero??''} onChange={e=>setForm({...form,genero:e.target.value})}>
-        <option value="">Seleccione</option>{['Femenino','Masculino','No binario','Prefiere no decir'].map(g=><option key={g}>{g}</option>)}
-      </select></label>
-      <label className="checkline"><input type="checkbox" required={!seleccion} checked={acepta} onChange={e=>setAcepta(e.target.checked)} />
-        Autorizo el tratamiento de datos del menor según la política {politica.version}.</label>
-      <Link to="/privacidad" target="_blank" rel="noreferrer">Consultar política</Link>
-      <div className="actions"><button className="btn primary" disabled={ocupado}>Guardar</button>
-        {seleccion && <button type="button" className="btn secondary" disabled={!acepta||ocupado} onClick={()=>operar(true)}>Registrar autorización</button>}
-        <button type="button" className="btn ghost" disabled={ocupado} onClick={()=>setForm(null)}>Cerrar</button></div>
-    </form>}
-  </section>;
+
+  const authorize = action?.mode === 'authorize';
+  const needsConsent = action && (authorize || !action.person);
+  return <>
+    <header className="page-title"><div><h1>Menores a cargo</h1><p>Gestiona los perfiles y las autorizaciones individuales.</p></div>
+      <div className="actions"><button className="btn primary" disabled={!policy.datos || policy.cargando} onClick={() => open()}>
+        <Icon name="plus" /> Registrar menor</button></div></header>
+    {notice && <p role="status">{notice}</p>}
+    {minors.error && <p role="alert">{minors.error}</p>}
+    {policy.error && <p role="alert">No se pudo cargar la política vigente. {policy.error}</p>}
+    {minors.cargando ? <p className="empty" role="status">Cargando menores…</p> :
+      minors.datos?.length ? <div className="catalog-grid">{minors.datos.map(person => {
+        const current = policy.datos && person.acepto_privacidad_version === policy.datos.version;
+        return <article className="catalog-card panel" key={person.id}>
+          <header className="panel-head">
+            <div><h2>{person.nombres} {person.apellidos}</h2><p>{person.tipo_doc} {person.numero_doc}</p></div>
+            <span className={'pill ' + (current ? 'success' : 'neutral')}>
+              {current ? 'Autorización vigente' : policy.datos ? 'Autorización pendiente' : 'Política no disponible'}</span>
+          </header>
+          <div className="actions">
+            <Link className="btn ghost" to={'/hoja-vida/' + person.id}>Hoja de vida</Link>
+            <Link className="btn ghost" to={'/matriculas?menor=' + person.id}>Oferta y matrícula</Link>
+            <button className="btn secondary" onClick={() => open(person)}>Editar datos</button>
+            {!current && <button className="btn primary" disabled={!policy.datos} onClick={() => open(person, 'authorize')}>Autorizar</button>}
+          </div>
+        </article>;
+      })}</div> : !minors.error && <p className="empty">No tienes menores vinculados.</p>}
+    <dialog ref={dialog} className="modal" aria-labelledby="minor-dialog" onClose={() => setAction(null)}
+      onCancel={event => { if (busy) event.preventDefault(); }}>
+      {action && <form onSubmit={save}>
+        <header className="modal-header"><h2 id="minor-dialog">{authorize ? 'Autorizar tratamiento de datos' : action.person ? 'Editar menor' : 'Registrar menor'}</h2></header>
+        <div className="modal-body">
+          {error && <p role="alert">{error}</p>}
+          {authorize ? <p>{action.person.nombres} {action.person.apellidos}</p> : <div className="form-grid">
+            {Object.entries(action.person ? contact : { ...identity, ...contact }).map(([key, label]) => <label key={key}>{label}
+              <input type={key === 'fecha_nacimiento' ? 'date' : key === 'telefono' ? 'tel' : 'text'} required
+                value={action.values[key] ?? ''} onChange={e => setAction({ ...action, values: { ...action.values, [key]: e.target.value } })} />
+            </label>)}
+            <label>Género <select required value={action.values.genero ?? ''}
+              onChange={e => setAction({ ...action, values: { ...action.values, genero: e.target.value } })}>
+              <option value="">Selecciona</option>
+              {['Femenino', 'Masculino', 'No binario', 'Prefiere no decir'].map(value => <option key={value}>{value}</option>)}
+            </select></label>
+          </div>}
+          {needsConsent && <>
+            <Link to="/privacidad" target="_blank" rel="noreferrer">Consultar política vigente</Link>
+            <label className="checkline"><input type="checkbox" required checked={accepted} onChange={e => setAccepted(e.target.checked)} />
+              Autorizo el tratamiento de los datos del menor según la política {policy.datos?.version}.</label>
+          </>}
+        </div>
+        <footer className="modal-footer">
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => dialog.current.close()}>Cancelar</button>
+          <button className="btn primary" disabled={busy || (needsConsent && (!accepted || policy.cargando || !policy.datos))}>
+            {busy ? 'Guardando…' : authorize ? 'Registrar autorización' : 'Guardar datos'}
+          </button>
+        </footer>
+      </form>}
+    </dialog>
+  </>;
 }

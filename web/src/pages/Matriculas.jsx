@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Icon } from '../icons.js';
@@ -59,7 +59,8 @@ export default function Matriculas() {
   const { usuario } = useAuth();
   const administrative = usuario?.rol === 'administrativo';
   const dialog = useRef(null);
-  const [studentId, setStudentId] = useState('');
+  const [location, setLocation] = useSearchParams();
+  const studentId = location.get('menor') ?? '';
   const [filters, setFilters] = useState({ buscar: '', estado: '', periodoId: '', programaId: '' });
   const [page, setPage] = useState(1);
   const [offerPage, setOfferPage] = useState(1);
@@ -127,10 +128,10 @@ export default function Matriculas() {
       {profiles.error && <p role="alert">{profiles.error}</p>}
       {profiles.rows?.length === 0 && <p>No hay estudiantes vinculados a esta cuenta.</p>}
       {usuario?.rol === 'acudiente' && current && <div className="filter-strip"><label>Menor representado
-        <select value={current.id} onChange={e => { setStudentId(e.target.value); setPage(1); }}>
+        <select value={current.id} onChange={e => { setLocation({ menor: e.target.value }, { replace: true }); setPage(1); }}>
           {profiles.rows.map(person => <option key={person.id} value={person.id}>{name(person)}</option>)}
         </select>
-      </label><Link className="btn ghost" to="/menores">Gestionar autorización del menor</Link></div>}
+      </label><Link className="btn ghost" to={"/menores?autorizar=" + current.id}>Gestionar autorización del menor</Link></div>}
       <section aria-labelledby="oferta-title">
         <header className="panel-head"><h2 id="oferta-title">Grupos disponibles</h2></header>
         <div className="filter-strip">
