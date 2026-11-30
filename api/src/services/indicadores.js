@@ -21,8 +21,12 @@ export async function consultarIndicadores(db,filtros) {
       SELECT count(*) AS total_registros, count(*) FILTER (WHERE a.estado = 'Presente') AS presentes,
         count(*) FILTER (WHERE a.estado = 'Ausente') AS ausentes
       FROM asistencias a JOIN sesiones s ON s.id = a.sesion_id WHERE s.estado = 'realizada'
-        AND EXISTS (SELECT 1 FROM filtradas m WHERE m.id = a.matricula_id
-          OR (a.matricula_id IS NULL AND m.participante = a.estudiante_id::text AND m.id > 0 AND m.grupo_id = s.grupo_id))
+        AND (
+          (a.matricula_id IS NOT NULL AND a.matricula_id IN (SELECT id FROM filtradas))
+          OR (a.matricula_id IS NULL AND (a.estudiante_id::text, s.grupo_id) IN (
+            SELECT participante, grupo_id FROM filtradas WHERE id > 0
+          ))
+        )
     ), asistencia AS (
       SELECT a.total_registros + coalesce(h.presentes + h.ausentes, 0) AS total_registros,
         a.presentes + coalesce(h.presentes, 0) AS presentes, a.ausentes + coalesce(h.ausentes, 0) AS ausentes
@@ -36,11 +40,14 @@ export async function consultarIndicadores(db,filtros) {
       FROM filtradas
     ), ocupadas AS (
       SELECT grupo_id,count(*) AS total FROM filtradas WHERE estado = 'activa' GROUP BY grupo_id
+    ), ocupacion_fisica AS (
+      SELECT grupo_id, count(*) AS total FROM matriculas_analiticas WHERE estado = 'activa' GROUP BY grupo_id
     ), programas AS (
       SELECT p.id,p.codigo,p.nombre,count(g.id) AS total_grupos,coalesce(sum(g.cupos),0) AS cupos_totales,
         coalesce(sum(o.total),0) AS matriculas_activas_filtradas,
-        coalesce(sum((SELECT count(*) FROM matriculas_analiticas m WHERE m.grupo_id=g.id AND m.estado='activa')),0) AS cupos_ocupados
+        coalesce(sum(f.total),0) AS cupos_ocupados
       FROM programas p JOIN grupos g ON g.programa_id = p.id LEFT JOIN ocupadas o ON o.grupo_id = g.id
+      LEFT JOIN ocupacion_fisica f ON f.grupo_id = g.id
       WHERE ${whereGrupos} GROUP BY p.id
     )
     SELECT json_build_object(
