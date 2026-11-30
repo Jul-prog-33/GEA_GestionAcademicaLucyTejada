@@ -1,3 +1,4 @@
+import AccesoLayout from './components/AccesoLayout.jsx';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -10,13 +11,16 @@ import Dashboard from './pages/Dashboard.jsx';
 import Matriculas from './pages/Matriculas.jsx';
 import Periodos from './pages/Periodos.jsx';
 import GrupoDetalle from './pages/GrupoDetalle.jsx';
+import Menores from './pages/Menores.jsx';
 import MiAcademico from './pages/MiAcademico.jsx';
 import HojaDeVida from './pages/HojaDeVida.jsx';
 import Reportes from './pages/Reportes.jsx';
+import Monitoreo from './pages/Monitoreo.jsx';
 import Migracion from './pages/Migracion.jsx';
 import RequireRole from './auth/RequireRole.jsx';
 import { rutaInicio } from './menu.js';
 import Registro from './pages/Registro.jsx';
+import OfertaAdmin from './pages/OfertaAdmin.jsx';
 import Programas from './pages/Programas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import MisGrupos from './pages/MisGrupos.jsx';
@@ -34,21 +38,26 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/registro" element={<Registro />} />
+      <Route path="/login" element={<AccesoLayout><Login /></AccesoLayout>} />
+      <Route path="/registro" element={<AccesoLayout><Registro /></AccesoLayout>} />
       <Route path="/perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
+      <Route path="/salones" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="salones" recurso="salones" /></RutaProtegida>} />
+      <Route path="/educadores" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="educadores" recurso="educadores" /></RutaProtegida>} />
       <Route path="/programas" element={<RutaProtegida roles={['administrativo']}><Programas /></RutaProtegida>} />
       <Route path="/grupos" element={<RutaProtegida roles={['educador', 'administrativo']}><MisGrupos /></RutaProtegida>} />
       <Route path="/privacidad" element={<Privacidad />} />
-      <Route path="/cambiar-clave" element={<CambiarClave />} />
+      <Route path="/cambiar-clave" element={<AccesoLayout><CambiarClave /></AccesoLayout>} />
 
       <Route path="/dashboard" element={<RutaProtegida roles={['administrativo', 'direccion']}><Dashboard /></RutaProtegida>} />
       <Route path="/matriculas" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><Matriculas /></RutaProtegida>} />
       <Route path="/periodos" element={<RutaProtegida roles={['administrativo']}><Periodos /></RutaProtegida>} />
       <Route path="/grupos/:grupoId" element={<RutaProtegida roles={['educador', 'administrativo']}><GrupoDetalle /></RutaProtegida>} />
+      <Route path="/menores" element={<RutaProtegida roles={['acudiente']}><Menores /></RutaProtegida>} />
       <Route path="/mi-academico" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><MiAcademico /></RutaProtegida>} />
       <Route path="/hoja-vida/:estudianteId" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><HojaDeVida /></RutaProtegida>} />
       <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion']}><Reportes /></RutaProtegida>} />
+      <Route path="/auditoria" element={<RutaProtegida roles={['ti']}><Monitoreo key="auditoria" recurso="auditoria" /></RutaProtegida>} />
+      <Route path="/notificaciones" element={<RutaProtegida roles={['ti']}><Monitoreo key="notificaciones" recurso="notificaciones" /></RutaProtegida>} />
       <Route path="/migracion" element={<RutaProtegida roles={['ti', 'administrativo']}><Migracion /></RutaProtegida>} />
 
       <Route path="*" element={<Navigate to={usuario ? inicio : '/login'} replace />} />
