@@ -26,6 +26,7 @@ import EstudianteForm from './pages/EstudianteForm.jsx';
 import Programas from './pages/Programas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import MisGrupos from './pages/MisGrupos.jsx';
+import InicioEducador from './pages/InicioEducador.jsx';
 import './styles.css';
 import './design.css';
 import './integration.css';
@@ -53,6 +54,7 @@ function AppRoutes() {
       <Route path="/acudientes/nuevo" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="acudiente-nuevo" recurso="acudientes" /></RutaProtegida>} />
       <Route path="/acudientes/:id" element={<RutaProtegida roles={['administrativo']}><EstudianteForm key="acudiente-editar" recurso="acudientes" /></RutaProtegida>} />
       <Route path="/programas" element={<RutaProtegida roles={['administrativo']}><Programas /></RutaProtegida>} />
+      <Route path="/inicio-educador" element={<RutaProtegida roles={['educador']}><InicioEducador /></RutaProtegida>} />
       <Route path="/grupos" element={<RutaProtegida roles={['educador', 'administrativo']}><MisGrupos /></RutaProtegida>} />
       <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/cambiar-clave" element={<AccesoLayout><CambiarClave /></AccesoLayout>} />

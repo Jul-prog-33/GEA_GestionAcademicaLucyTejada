@@ -15,6 +15,7 @@ export const MENU_ITEMS = [
   { path: '/estudiantes', label: 'Estudiantes', roles: ['administrativo'] },
   { path: '/acudientes', label: 'Acudientes', roles: ['administrativo'] },
   { path: '/periodos', label: 'Periodos', roles: ['administrativo'] },
+  { path: '/inicio-educador', label: 'Inicio', roles: ['educador'] },
   { path: '/grupos', label: 'Seguimiento de Grupo', roles: ['educador', 'administrativo'] },
   { path: '/reportes', label: 'Reportes', roles: ['administrativo', 'direccion','educador'] },
   { path: '/salones', label: 'Salones', roles: ['administrativo'] },
@@ -34,7 +35,7 @@ export function obtenerMenuPorRol(rol) {
 export const menuPorRol = obtenerMenuPorRol;
 export function rutaInicio(rol) {
   if (rol === 'ti') return '/migracion';
-  if (rol === 'educador') return '/grupos';
+  if (rol === 'educador') return '/inicio-educador';
   if (rol === 'administrativo' || rol === 'direccion') return '/dashboard';
   return '/mi-academico';
 }
