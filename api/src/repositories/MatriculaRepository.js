@@ -20,7 +20,7 @@ export class MatriculaRepository {
       recurso: 'matricula', recursoId: matricula.id, detalle: { grupoId: grupo.id, tipoSolicitante, excepcion }, ip
     }, this.db);
     if (eventoOutbox.destinatarioCorreo) await encolarNotificacion({
-      ...eventoOutbox, payload: { ...eventoOutbox.payload, matriculaId: matricula.id }
+      ...eventoOutbox, claveEvento: 'matricula:' + matricula.id + ':creada', payload: { ...eventoOutbox.payload, matriculaId: matricula.id }
     }, this.db);
     return matricula;
   }
@@ -35,7 +35,7 @@ export class MatriculaRepository {
       accion: nuevoEstado === 'retirada' ? 'MATRICULA_RETIRADA' : 'PERDIDA_CUPO_AUSENCIAS',
       recurso: 'matricula', recursoId: matriculaId, detalle: { motivoRetiro }, ip
     }, this.db);
-    if (eventoOutbox?.destinatarioCorreo) await encolarNotificacion(eventoOutbox, this.db);
+    if (eventoOutbox?.destinatarioCorreo) await encolarNotificacion({ ...eventoOutbox, claveEvento: 'matricula:' + matricula.id + ':' + nuevoEstado }, this.db);
     return matricula;
   }
 }

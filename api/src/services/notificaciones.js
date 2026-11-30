@@ -10,12 +10,13 @@ export async function resolverCorreoResponsable(estudiante, conexion = defaultDb
   return row?.correo ?? null;
 }
 
-export async function encolarNotificacion({ eventoTipo, destinatarioCorreo, asunto, cuerpo, payload = {} }, conexion = defaultDb) {
+export async function encolarNotificacion({ eventoTipo, destinatarioCorreo, asunto, cuerpo, payload = {}, claveEvento = null, minutosValidez = null }, conexion = defaultDb) {
   if (!destinatarioCorreo) return null;
   return conexion.run(`
-    INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json)
-    VALUES ($1, $2, $3, $4, $5)
-  `, eventoTipo, destinatarioCorreo, asunto, cuerpo, JSON.stringify(payload));
+    INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json, clave_evento, vence_en)
+    VALUES ($1, $2, $3, $4, $5, $6, now() + $7::integer * interval '1 minute')
+    ON CONFLICT (clave_evento) DO NOTHING
+  `, eventoTipo, destinatarioCorreo, asunto, cuerpo, JSON.stringify(payload), claveEvento, minutosValidez);
 }
 
 export function crearTransporterSMTP() {
@@ -24,8 +25,10 @@ export function crearTransporterSMTP() {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
       secure: process.env.SMTP_SECURE === 'true',
+      requireTLS: process.env.SMTP_REQUIRE_TLS === 'true',
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined
     });
   }
-  return nodemailer.createTransport({ jsonTransport: true });
+  throw new Error('SMTP_HOST is required for the notification worker');
 }

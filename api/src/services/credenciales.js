@@ -21,6 +21,7 @@ export async function notificarCredencial(usuario, proposito, minutos) {
     eventoTipo: proposito.toUpperCase(),
     destinatarioCorreo: usuario.correo,
     asunto: titulo,
+    minutosValidez: minutos,
     cuerpo: titulo + '. Código de un solo uso (vence en ' + minutos + ' minutos)\n' + token
   });
 }

@@ -1,43 +1,28 @@
-import { db as defaultDb } from '../db/index.js';
+import { db } from '../db/index.js';
 import { encolarNotificacion, resolverCorreoResponsable } from '../services/notificaciones.js';
 
-export function programarRecordatorios24h(conexion = defaultDb) {
-  const sesiones = conexion.prepare(`
-    SELECT s.*, g.codigo AS grupo_codigo, g.salon, p.nombre AS programa_nombre
-    FROM sesiones s
-    JOIN grupos g ON g.id = s.grupo_id
-    JOIN programas p ON p.id = g.programa_id
-    WHERE s.estado = 'programada'
-      AND s.recordatorio_enviado = 0
-      AND datetime(s.fecha || ' ' || s.hora_inicio) BETWEEN datetime('now') AND datetime('now', '+24 hours')
-  `).all();
-
-  let totalRecordatorios = 0;
-
-  const tx = conexion.transaction(() => {
+export async function programarRecordatorios24h(conexion = db) {
+  return conexion.transaction(async () => {
+    const sesiones = await conexion.all(`SELECT s.id,s.grupo_id,s.fecha,s.hora_inicio,g.codigo,g.salon
+      FROM sesiones s JOIN grupos g ON g.id = s.grupo_id JOIN periodos p ON p.id = g.periodo_id
+      WHERE s.estado = 'programada' AND recordatorio_enviado = 0 AND g.activo = 1 AND p.estado = 'active'
+        AND ((s.fecha + s.hora_inicio) AT TIME ZONE 'America/Bogota') BETWEEN now() AND now() + interval '24 hours'
+      ORDER BY s.fecha,s.hora_inicio,s.id FOR UPDATE OF s SKIP LOCKED LIMIT 15`);
     for (const sesion of sesiones) {
-      const estudiantes = conexion.prepare(`
-        SELECT e.* FROM matriculas m
-        JOIN estudiantes e ON e.id = m.estudiante_id
-        WHERE m.grupo_id = ? AND m.estado = 'activa'
-      `).all(sesion.grupo_id);
-
-      for (const est of estudiantes) {
-        const correo = resolverCorreoResponsable(est, conexion);
-        encolarNotificacion({
-          eventoTipo: 'RECORDATORIO_CLASE_24H',
-          destinatarioCorreo: correo,
-          asunto: `Recordatorio de clase mañana - ${sesion.programa_nombre}`,
-          cuerpo: `Le recordamos que ${est.nombres} ${est.apellidos} tiene clase del grupo ${sesion.grupo_codigo} el ${sesion.fecha} a las ${sesion.hora_inicio} en ${sesion.salon}.`,
-          payload: { sesionId: sesion.id, estudianteId: est.id }
+      const estudiantes = await conexion.all("SELECT estudiante_id AS id FROM matriculas WHERE grupo_id = $1 AND estado = 'activa'", sesion.grupo_id);
+      for (const e of estudiantes) {
+        await encolarNotificacion({
+          eventoTipo: 'RECORDATORIO_CLASE',
+          claveEvento: ['recordatorio', sesion.id, sesion.fecha, sesion.hora_inicio, e.id].join(':'),
+          destinatarioCorreo: await resolverCorreoResponsable(e, conexion),
+          asunto: 'Recordatorio de clase GEA',
+          cuerpo: 'La clase del grupo ' + sesion.codigo + ' es el ' + sesion.fecha +
+            ' a las ' + sesion.hora_inicio + ' en ' + sesion.salon + '.',
+          payload: { estudianteId: e.id, sesionId: sesion.id, fecha: sesion.fecha, hora: sesion.hora_inicio }
         }, conexion);
-        totalRecordatorios++;
       }
-
-      conexion.prepare('UPDATE sesiones SET recordatorio_enviado = 1 WHERE id = ?').run(sesion.id);
+      await conexion.run('UPDATE sesiones SET recordatorio_enviado = 1 WHERE id = $1', sesion.id);
     }
+    return sesiones.length;
   });
-
-  tx();
-  return { sesionesProcesadas: sesiones.length, totalRecordatorios };
 }
