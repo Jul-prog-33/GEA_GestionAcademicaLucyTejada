@@ -11,10 +11,10 @@ const campos = [
 ];
 const generos = ['Femenino', 'Masculino', 'No binario', 'Prefiere no decir'];
 
-export default function Registro() {
+export default function Registro({ modoInicial = "registro" }) {
   const [form, setForm] = useState({ rol: 'estudiante', genero: '', aceptaPrivacidad: false });
   const [politica, setPolitica] = useState(null);
-  const [modo, setModo] = useState('registro');
+  const [modo, setModo] = useState(modoInicial);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);

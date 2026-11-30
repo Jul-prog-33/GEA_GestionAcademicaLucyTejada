@@ -39,7 +39,8 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<AccesoLayout><Login /></AccesoLayout>} />
-      <Route path="/registro" element={<AccesoLayout><Registro /></AccesoLayout>} />
+      <Route path="/registro" element={<AccesoLayout><Registro key="registro" /></AccesoLayout>} />
+      <Route path="/recuperar" element={<AccesoLayout><Registro key="recuperar" modoInicial="recuperar" /></AccesoLayout>} />
       <Route path="/perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
       <Route path="/salones" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="salones" recurso="salones" /></RutaProtegida>} />
       <Route path="/educadores" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="educadores" recurso="educadores" /></RutaProtegida>} />

@@ -4,3 +4,14 @@
 .content .panel-card { border: 1px solid var(--line); border-radius: var(--radius); }
 .content .table-scroll { overflow-x: auto; }
 .content .table-scroll table { width: 100%; }
+
+.auth-art-main h2 { color: #fff; font-size: clamp(36px, 5vw, 78px); font-weight: 710; line-height: .98; letter-spacing: -.07em; }
+.auth-art-main h2 span { color: #e3a45b; }
+.auth-location { color: #f0d6a4; font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.acceso-form h1 { margin: 0 0 11px; }
+.acceso-form form { display: grid; gap: 8px; }
+.acceso-form label { margin-top: 5px; font-size: 13px; font-weight: 650; }
+.acceso-form input { min-height: 41px; }
+.auth-credential-actions { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px; }
+.auth-credential-actions a { text-decoration: none; }
+.auth-links { display: grid; gap: 6px; margin-top: 22px; }

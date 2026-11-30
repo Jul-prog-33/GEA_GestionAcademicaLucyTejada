@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 export default function Login() {
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
+  const [mostrarClave, setMostrarClave] = useState(false);
   const [mfaToken, setMfaToken] = useState(null);
   const [configuracionMfa, setConfiguracionMfa] = useState(null);
   const [recuperandoMfa, setRecuperandoMfa] = useState(false);
@@ -74,9 +75,10 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-container" aria-labelledby="login-title">
-      <h1 id="login-title">GEA — Centro Cultural Lucy Tejada</h1>
-      <p>Plataforma de Gestión Académica de los 7 Programas de Formación Artística</p>
+    <main className="auth-form acceso-form" aria-labelledby="login-title">
+      <div className="eyebrow">Centro Cultural Lucy Tejada</div>
+      <h1 id="login-title">Bienvenido a GEA</h1>
+      <p>Ingresa para consultar y gestionar tu actividad académica.</p>
 
       {error && <div role="alert" className="alert-error">{error}</div>}
 
@@ -93,9 +95,16 @@ export default function Login() {
           <input id="correo" type="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="username" />
 
           <label htmlFor="password">Contraseña</label>
-          <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          <input id="password" type={mostrarClave ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
 
-          <button type="submit" disabled={cargando}>{cargando ? 'Ingresando...' : 'Iniciar sesión'}</button>
+          <div className="auth-credential-actions">
+            <button className="btn ghost" type="button" onClick={() => setMostrarClave(visible => !visible)}>
+              {mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            </button>
+            <Link className="btn ghost" to="/recuperar">¿Olvidaste tu contraseña?</Link>
+          </div>
+
+          <button className="btn primary full" type="submit" disabled={cargando}>{cargando ? 'Ingresando...' : 'Iniciar sesión'}</button>
         </form>
       ) : (
         <form onSubmit={manejarMfa}>
@@ -113,7 +122,7 @@ export default function Login() {
             onChange={(e) => setCodigoMfa(e.target.value)}
             autoFocus
           />
-          <button type="submit" disabled={cargando}>{cargando ? 'Verificando...' : 'Verificar código'}</button>
+          <button className="btn primary full" type="submit" disabled={cargando}>{cargando ? 'Verificando...' : 'Verificar código'}</button>
           {!configuracionMfa && <button type="button" onClick={() => {
             setRecuperandoMfa(!recuperandoMfa);
             setCodigoMfa('');
@@ -124,10 +133,10 @@ export default function Login() {
         </form>
       )}
 
-      <footer>
+      <div className="auth-link auth-links">
         <p><Link to="/registro">Crear una cuenta académica o activar una cuenta</Link></p>
         <Link to="/privacidad">Aviso de Privacidad y Tratamiento de Datos (Ley 1581 de 2012)</Link>
-      </footer>
+      </div>
     </main>
   );
 }
