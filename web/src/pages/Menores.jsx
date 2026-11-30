@@ -33,6 +33,8 @@ export default function Menores() {
     }
   }, [query, minors.datos, policy.datos, setQuery]);
 
+  useEffect(() => setAccepted(false), [policy.datos?.version]);
+
   useEffect(() => {
     if (action && !dialog.current.open) dialog.current.showModal();
   }, [action]);

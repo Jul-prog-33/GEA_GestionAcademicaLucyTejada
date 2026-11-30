@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { Icon } from '../icons.js';
 import { ETIQUETA_ROL } from '../menu.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const identity = [['nombres', 'Nombres'], ['apellidos', 'Apellidos']];
 const contact = [
@@ -11,6 +12,7 @@ const contact = [
 ];
 
 export default function Perfil() {
+  const auth = useAuth();
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({});
   const [hasContact, setHasContact] = useState(false);
@@ -50,14 +52,17 @@ export default function Perfil() {
     setBusy(true);
     setSaved(false);
     setError('');
+    let identitySaved = false;
     try {
       const { nombres, apellidos, ...address } = form;
       const updated = await apiFetch('/usuarios/perfil', { method: 'PATCH', body: { nombres, apellidos } });
-      setProfile(previous => ({ ...previous, ...updated, nombres, apellidos }));
+      identitySaved = true;
+      setProfile(previous => ({ ...previous, ...updated }));
+      auth?.actualizarIdentidad(updated);
       if (hasContact) await apiFetch('/mi/perfil', { method: 'PATCH', body: address });
       setSaved(true);
     } catch (err) {
-      setError(err.message);
+      setError(identitySaved ? 'Los nombres se guardaron. Los datos de contacto no se guardaron. ' + err.message : err.message);
     } finally {
       setBusy(false);
     }

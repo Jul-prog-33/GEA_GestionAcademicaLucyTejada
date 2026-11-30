@@ -46,6 +46,9 @@ function AppRoutes() {
       <Route path="/login" element={<AccesoLayout><Login /></AccesoLayout>} />
       <Route path="/registro" element={<AccesoLayout><Registro key="registro" /></AccesoLayout>} />
       <Route path="/recuperar" element={<AccesoLayout><Registro key="recuperar" modoInicial="recuperar" /></AccesoLayout>} />
+      <Route path="/activar" element={<AccesoLayout><Registro key="activar" modoInicial="activar" /></AccesoLayout>} />
+      <Route path="/invitacion" element={<AccesoLayout><Registro key="invitacion" modoInicial="invitacion" /></AccesoLayout>} />
+      <Route path="/restablecer" element={<AccesoLayout><Registro key="restablecer" modoInicial="restablecer" /></AccesoLayout>} />
       <Route path="/perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
       <Route path="/salones" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="salones" recurso="salones" /></RutaProtegida>} />
       <Route path="/educadores" element={<RutaProtegida roles={['administrativo']}><OfertaAdmin key="educadores" recurso="educadores" /></RutaProtegida>} />
@@ -59,7 +62,7 @@ function AppRoutes() {
       <Route path="/inicio-educador" element={<RutaProtegida roles={['educador']}><InicioEducador /></RutaProtegida>} />
       <Route path="/grupos" element={<RutaProtegida roles={['educador', 'administrativo']}><MisGrupos /></RutaProtegida>} />
       <Route path="/privacidad" element={<Privacidad />} />
-      <Route path="/cambiar-clave" element={<AccesoLayout><CambiarClave /></AccesoLayout>} />
+      <Route path="/cambiar-clave" element={usuario ? <AccesoLayout><CambiarClave /></AccesoLayout> : <Navigate to="/login" replace />} />
 
       <Route path="/dashboard" element={<RutaProtegida roles={['administrativo', 'direccion']}><Dashboard /></RutaProtegida>} />
       <Route path="/matriculas" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><Matriculas /></RutaProtegida>} />

@@ -20,6 +20,15 @@ export function AuthProvider({ children }) {
     setDebeCambiarClave(Boolean(cambiar));
   }
 
+  function actualizarIdentidad(datos) {
+    setUsuario(previous => {
+      if (!previous) return previous;
+      const next = { ...previous, ...datos, nombre: [datos.nombres, datos.apellidos].join(' ') };
+      sessionStorage.setItem('gea_usuario', JSON.stringify(next));
+      return next;
+    });
+  }
+
   function marcarClaveCambiada() {
     sessionStorage.setItem('gea_cambiar_clave', '0');
     setDebeCambiarClave(false);
@@ -47,7 +56,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, debeCambiarClave, iniciarSesion, marcarClaveCambiada, cerrarSesion }}>
+    <AuthContext.Provider value={{ usuario, debeCambiarClave, iniciarSesion, marcarClaveCambiada, cerrarSesion, limpiarSesion, actualizarIdentidad }}>
       {children}
     </AuthContext.Provider>
   );
