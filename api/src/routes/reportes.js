@@ -13,15 +13,16 @@ import { auditarGestion, offset, paginacion } from '../services/gestion.js';
 import { validar } from '../validators.js';
 
 const router = express.Router();
-const campos = 'id, formato, filtros, estado, creado_en, actualizado_en, error';
+const campos = 'id, tipo, formato, filtros, estado, creado_en, actualizado_en, error';
 const formatoValido = z.enum(formatosReporte);
 router.use(autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
 
+const tipoPara = req => req.user.rol===ROLES.DIRECCION ? 'agregado' : 'detallado';
 router.get('/', asynchronous(async (req, res) => {
-  res.json(await consultarDatosReporte(db, req.query));
+  res.json(await consultarDatosReporte(db, req.query,tipoPara(req)));
 }));
 
 async function crear(req, res, formato, filtros) {
@@ -32,8 +33,8 @@ async function crear(req, res, formato, filtros) {
     const { total, propios } = await db.one(`SELECT count(*)::int AS total,
       count(*) FILTER (WHERE solicitante_id = $1 AND estado IN ('pendiente','procesando'))::int AS propios FROM reportes_jobs`, req.user.id);
     if (total >= 100 || propios >= 5) throw new AppError(429, 'Se alcanzó el límite de reportes');
-    const row = await db.one(`INSERT INTO reportes_jobs (id, solicitante_id, formato, filtros)
-      VALUES ($1,$2,$3,$4) RETURNING ${campos}`, randomUUID(), req.user.id, formato, filtros);
+    const row = await db.one(`INSERT INTO reportes_jobs (id, solicitante_id, formato, filtros,tipo)
+      VALUES ($1,$2,$3,$4,$5) RETURNING ${campos}`, randomUUID(), req.user.id, formato, filtros,tipoPara(req));
     await auditarGestion(req, 'REPORTE_SOLICITADO', 'reporte', row.id, { formato });
     return row;
   });
@@ -51,20 +52,20 @@ router.post('/exportar/:formato', asynchronous(async (req, res) => {
 
 router.get('/trabajos', asynchronous(async (req, res) => {
   const q = validar(paginacion, req.query);
-  res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1
-    ORDER BY creado_en DESC LIMIT $2 OFFSET $3`, req.user.id, q.limite, offset(q)));
+  res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1 AND tipo=$4
+    ORDER BY creado_en DESC LIMIT $2 OFFSET $3`, req.user.id, q.limite, offset(q),tipoPara(req)));
 }));
 
 router.get('/trabajos/:id', asynchronous(async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
-  const job = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2`, id, req.user.id);
+  const job = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND tipo=$3`, id, req.user.id,tipoPara(req));
   if (!job) throw new AppError(404, 'Reporte no encontrado');
   res.json(job);
 }));
 
 router.get('/trabajos/:id/archivo', asynchronous(async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
-  const job = await db.one('SELECT formato, estado, archivo FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2', id, req.user.id);
+  const job = await db.one('SELECT formato, estado, archivo FROM reportes_jobs WHERE id = $1 AND solicitante_id = $2 AND tipo=$3', id, req.user.id,tipoPara(req));
   if (!job) throw new AppError(404, 'Reporte no encontrado');
   if (job.estado !== 'listo') throw new AppError(409, 'El reporte aún no está disponible');
   await auditarGestion(req, 'REPORTE_DESCARGADO', 'reporte', id);

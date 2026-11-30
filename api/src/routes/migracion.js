@@ -1,3 +1,4 @@
+import { auditarGestion } from '../services/gestion.js';
 import express from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -51,6 +52,51 @@ router.patch('/lotes/:loteId', asynchronous(async (req, res) => {
 
 router.post('/conciliar/:loteId', autorizarRoles(ROLES.TI), asynchronous(async (req, res) => {
   res.json(await conciliarLoteStaging(req, validar(lote, req.params.loteId)));
+}));
+
+const ti = autorizarRoles(ROLES.TI);
+const coincidencia = `upper(trim(e.tipo_doc))=upper(trim(i.tipo_doc))
+  AND regexp_replace(upper(e.numero_doc),'[[:space:].-]','','g')=regexp_replace(upper(i.numero_doc),'[[:space:].-]','','g')`;
+
+router.get('/identidades',ti,asynchronous(async (req,res) => {
+ const q=validar(paginacion,req.query);
+ res.json(await db.all(`SELECT i.id,i.tipo_doc,i.numero_doc,count(*)::int AS pendientes
+ FROM historico_identidades i JOIN historico_academico h ON h.identidad_id=i.id
+ WHERE h.estudiante_id IS NULL AND strpos(lower(i.numero_doc),lower($1))>0
+ GROUP BY i.id ORDER BY i.id LIMIT $2 OFFSET $3`,q.buscar,q.limite,offset(q)));
+}));
+router.get('/identidades/:id',ti,asynchronous(async (req,res) => {
+ const id=validar(idNumero,req.params.id);
+ const identidad=await db.one('SELECT id,tipo_doc,numero_doc FROM historico_identidades WHERE id=$1',id);
+ if (!identidad) throw new AppError(404,'Identidad histórica no encontrada');
+ const registros=await db.all(`SELECT h.id,h.estudiante_id,h.fecha_nacimiento,h.nombres,h.apellidos,l.procedencia,l.periodo_origen
+  FROM historico_academico h JOIN migracion_lotes l ON l.id=h.lote_id WHERE h.identidad_id=$1 ORDER BY h.id`,id);
+ const candidatos=await db.all(`SELECT e.id,e.fecha_nacimiento,e.nombres,e.apellidos FROM estudiantes e
+  JOIN historico_identidades i ON ${coincidencia} WHERE i.id=$1 ORDER BY e.id`,id);
+ res.json({ identidad,registros,candidatos });
+}));
+router.post('/identidades/:id/vincular',ti,asynchronous(async (req,res) => {
+ const id=validar(idNumero,req.params.id);
+ const { estudianteId }=validar(z.object({ estudianteId:idNumero }).strict(),req.body);
+ const vinculados=await db.transaction(async () => {
+  await db.run('SELECT pg_advisory_xact_lock(731042)');
+  const alumno=await db.one(`SELECT e.id,e.fecha_nacimiento FROM estudiantes e JOIN historico_identidades i ON ${coincidencia}
+    WHERE i.id=$1 AND e.id=$2 FOR UPDATE OF e`,id,estudianteId);
+  if (!alumno) throw new AppError(409,'El documento del estudiante no coincide');
+  const conflicto=await db.one(`SELECT 1 FROM historico_academico h WHERE h.identidad_id=$1 AND (
+    (h.estudiante_id IS NOT NULL AND h.estudiante_id<>$2) OR (h.fecha_nacimiento IS NOT NULL AND h.fecha_nacimiento<>$3)
+    OR EXISTS (SELECT 1 FROM matriculas m WHERE m.grupo_id=h.grupo_id AND m.estudiante_id=$2)
+    OR EXISTS (SELECT 1 FROM historico_academico otro WHERE otro.identidad_id<>$1 AND otro.grupo_id=h.grupo_id AND otro.estudiante_id=$2)
+   ) LIMIT 1`,id,estudianteId,alumno.fecha_nacimiento);
+  if (conflicto) throw new AppError(409,'Existen datos de identidad o actividades académicas incompatibles');
+  if (!await db.one('SELECT 1 FROM historico_academico WHERE identidad_id=$1 AND fecha_nacimiento=$2 LIMIT 1',id,alumno.fecha_nacimiento)) {
+    throw new AppError(409,'La fecha de nacimiento debe estar respaldada por el registro histórico');
+  }
+  const cambio=await db.run('UPDATE historico_academico SET estudiante_id=$2 WHERE identidad_id=$1 AND estudiante_id IS NULL',id,estudianteId);
+  await auditarGestion(req,'IDENTIDAD_HISTORICA_VINCULADA','migracion',id,{ estudianteId,vinculados:cambio.rowCount });
+  return cambio.rowCount;
+ });
+ res.json({ identidadId:id,estudianteId,vinculados });
 }));
 
 router.use((error, _req, _res, next) => {

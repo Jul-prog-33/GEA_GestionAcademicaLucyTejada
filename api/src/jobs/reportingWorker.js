@@ -31,11 +31,11 @@ export async function procesarReporte(db) {
     ORDER BY creado_en FOR UPDATE SKIP LOCKED LIMIT 1
   ) UPDATE reportes_jobs j SET estado = 'procesando', lease_id = $1, lease_hasta = now() + interval '60 seconds',
     intentos = intentos + 1, actualizado_en = now() FROM candidato c WHERE j.id = c.id
-    RETURNING j.id,j.formato,j.filtros`, lease);
+    RETURNING j.id,j.formato,j.filtros,j.tipo,j.alcance_grupo`, lease);
   if (!job) return false;
   let archivo;
   try {
-    archivo = await renderizar(job.formato, await consultarDatosReporte(db, job.filtros));
+    archivo = await renderizar(job.formato, await consultarDatosReporte(db, job.alcance_grupo ? { ...job.filtros, grupoId:job.alcance_grupo } : job.filtros,job.tipo));
     if (archivo.length > 2097152) throw new AppError(422, 'El reporte excede el tamaño permitido');
   } catch (error) {
     if (!(error instanceof AppError)) console.error(JSON.stringify({ level: 'error', service: 'reporting',

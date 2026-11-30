@@ -1,10 +1,21 @@
+import { consultarIndicadores } from './indicadores.js';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { AppError } from '../errors.js';
 import { filtrarAcademico } from './filtrosAcademicos.js';
 import { toCsv } from './csv.js';
 
-export async function consultarDatosReporte(db, filtros = {}) {
+export async function consultarDatosReporte(db, filtros = {}, tipo = 'detallado') {
+  if (tipo === 'agregado') {
+    const paneles=await consultarIndicadores(db,filtros);
+    const filas=Object.entries(paneles).flatMap(([panel,datos]) => (Array.isArray(datos)?datos:[datos])
+      .map(row => ({ panel, indicadores:Object.entries(row).filter(([clave]) => clave!=='id')
+        .map(([clave,valor]) => clave+': '+(valor ?? '—')).join(' · ') })));
+    if (filas.length>1000) throw new AppError(422,'Reduzca el alcance del reporte');
+    return { tipo, resumen:{ totalRegistros:paneles.matricula.total_matriculas,
+      participantesUnicos:paneles.matricula.participantes_unicos },filas,paneles };
+  }
+  if (tipo !== 'detallado') throw new AppError(403,'Tipo de reporte no autorizado');
   const { where, params } = filtrarAcademico(filtros);
   const filas = await db.all(`
     SELECT
@@ -31,6 +42,7 @@ export async function consultarDatosReporte(db, filtros = {}) {
   const participantesUnicos = new Set(filas.map((f) => f.estudiante_id)).size;
 
   return {
+    tipo,
     resumen: {
       totalRegistros: filas.length,
       participantesUnicos
@@ -39,22 +51,26 @@ export async function consultarDatosReporte(db, filtros = {}) {
   };
 }
 
-const columnas = [
+const detalle = [
   ['matricula_id', 'Matrícula', 12], ['periodo', 'Periodo', 16], ['programa', 'Programa', 30],
   ['grupo', 'Grupo', 22], ['estudiante', 'Estudiante', 32], ['genero', 'Género', 20],
   ['barrio_zona', 'Barrio o zona', 24], ['ciudad_origen', 'Ciudad de origen', 24],
   ['estado_matricula', 'Estado', 16], ['nivel_desempeno', 'Desempeño', 18]
 ];
 
-export function generarCSV(filas) {
+const columnasReporte = tipo => tipo==='agregado' ? [['panel','Panel',28],['indicadores','Indicadores',95]] : detalle;
+
+export function generarCSV(filas,tipo) {
+  const columnas=columnasReporte(tipo);
   return toCsv(columnas.map(([key, label]) => ({ clave: key, titulo: label })), filas);
 }
 
-export async function generarXLSX({ resumen, filas }) {
+export async function generarXLSX({ resumen, filas,tipo }) {
+  const columnas=columnasReporte(tipo);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Reporte GEA', { views: [{ state: 'frozen', ySplit: 4 }] });
   ws.columns = columnas.map(([key, , width]) => ({ key, width }));
-  ws.mergeCells('A1:J1');
+  ws.mergeCells(1,1,1,columnas.length);
   ws.getCell('A1').value = 'Centro Cultural Lucy Tejada · Reporte académico GEA';
   ws.getRow(1).font = { bold: true, size: 16 };
   ws.addRow(['Matrículas', resumen.totalRegistros, 'Participantes únicos', resumen.participantesUnicos]);
@@ -63,11 +79,12 @@ export async function generarXLSX({ resumen, filas }) {
   encabezado.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   encabezado.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF213E57' } };
   for (const fila of filas) ws.addRow(fila);
-  ws.autoFilter = 'A4:J4';
+  ws.autoFilter = { from:{row:4,column:1},to:{row:4,column:columnas.length} };
   return wb.xlsx.writeBuffer();
 }
 
-export function generarPDF({ resumen, filas }) {
+export function generarPDF({ resumen, filas,tipo }) {
+  const columnas=columnasReporte(tipo);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 38, size: 'A4', info: { Title: 'Reporte académico GEA' } });
     const chunks = [];
@@ -87,7 +104,7 @@ export function generarPDF({ resumen, filas }) {
       const detalle = columnas.slice(1).map(([key, label]) => label + ': ' + (fila[key] ?? '')).join('  ·  ');
       doc.font('Helvetica').fontSize(9);
       if (doc.y + doc.heightOfString(detalle) + 32 > doc.page.height - doc.page.margins.bottom) doc.addPage();
-      doc.font('Helvetica-Bold').fontSize(10).text('Matrícula ' + fila.matricula_id);
+      doc.font('Helvetica-Bold').fontSize(10).text(tipo==='agregado' ? fila.panel : 'Matrícula ' + fila.matricula_id);
       doc.font('Helvetica').fontSize(9).text(detalle).moveDown(0.6);
     }
     doc.end();
