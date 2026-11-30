@@ -1,3 +1,4 @@
+import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
@@ -5,10 +6,10 @@ import { matriculaService } from '../services/matriculas.js';
 
 const router = express.Router();
 
-router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, ROLES.ADMINISTRATIVO), (req, res, next) => {
+router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, ROLES.ADMINISTRATIVO), asynchronous(async (req, res, next) => {
   try {
     const { estudianteId, grupoId } = req.body || {};
-    const matricula = matriculaService.matricular({
+    const matricula = await matriculaService.matricular({
       estudianteId: Number(estudianteId),
       grupoId: Number(grupoId),
       solicitante: req.user,
@@ -18,12 +19,12 @@ router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, R
   } catch (err) {
     next(err);
   }
-});
+}));
 
-router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO), (req, res, next) => {
+router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO), asynchronous(async (req, res, next) => {
   try {
     const { motivoRetiro } = req.body || {};
-    const matricula = matriculaService.retirar({
+    const matricula = await matriculaService.retirar({
       matriculaId: Number(req.params.id),
       motivoRetiro,
       actor: req.user,
@@ -33,6 +34,6 @@ router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO), (r
   } catch (err) {
     next(err);
   }
-});
+}));
 
 export default router;

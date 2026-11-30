@@ -7,6 +7,7 @@ export default function Login() {
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
   const [mfaToken, setMfaToken] = useState(null);
+  const [configuracionMfa, setConfiguracionMfa] = useState(null);
   const [codigoMfa, setCodigoMfa] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -32,6 +33,7 @@ export default function Login() {
       });
       if (data.mfaRequerido) {
         setMfaToken(data.mfaToken);
+        setConfiguracionMfa(data.configuracionMfa ?? null);
       } else {
         redirigirTrasLogin(data);
       }
@@ -79,6 +81,7 @@ export default function Login() {
       ) : (
         <form onSubmit={manejarMfa}>
           <p><strong>Verificación MFA obligatoria</strong> para roles administrativos y TI.</p>
+          {configuracionMfa && <p>Importe este enlace en su aplicación autenticadora. <a href={configuracionMfa}>Configurar autenticador</a></p>}
           <label htmlFor="codigo-mfa">Código TOTP de 6 dígitos</label>
           <input
             id="codigo-mfa"
@@ -92,7 +95,7 @@ export default function Login() {
             autoFocus
           />
           <button type="submit" disabled={cargando}>{cargando ? 'Verificando...' : 'Verificar código'}</button>
-          <button type="button" className="btn-secondary" onClick={() => { setMfaToken(null); setCodigoMfa(''); }}>
+          <button type="button" className="btn-secondary" onClick={() => { setMfaToken(null); setConfiguracionMfa(null); setCodigoMfa(''); }}>
             Volver
           </button>
         </form>

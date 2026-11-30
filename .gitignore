@@ -5,3 +5,7 @@ api/data/
 api/uploads/
 *.log
 .env
+
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

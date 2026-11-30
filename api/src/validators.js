@@ -1,3 +1,4 @@
+import { AppError } from './errors.js';
 import { z } from 'zod';
 
 const esFechaReal = (y, m, d) => {
@@ -29,4 +30,31 @@ const dos = (n) => String(n).padStart(2, '0');
 /** Hora local actual como YYYY-MM-DDTHH:mm. */
 export function ahoraLocal(fecha = new Date()) {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}`;
+}
+
+export function validar(schema, value) {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new AppError(400, 'Revise los campos enviados', 'INVALID_INPUT');
+  }
+  return result.data;
+}
+
+export const correoValido = z.string().trim().toLowerCase().max(254).email();
+export const textoCorto = z.string().trim().min(1).max(120);
+export const claveValida = z.string().min(8).refine(value => Buffer.byteLength(value) <= 72)
+  .regex(/[A-Z]/).regex(/[0-9]/).regex(/[^A-Za-z0-9]/);
+export const documento = z.object({
+  tipo_doc: z.string().trim().min(1).max(12).transform(value => value.toUpperCase()),
+  numero_doc: z.string().trim().min(1).max(32)
+});
+export const domicilio = z.object({
+  telefono: z.string().trim().min(1).max(30),
+  direccion: textoCorto,
+  barrio_zona: textoCorto,
+  ciudad_origen: textoCorto
+});
+
+export function hoyBogota() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format();
 }

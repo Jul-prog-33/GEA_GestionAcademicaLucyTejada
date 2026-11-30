@@ -8,7 +8,7 @@ export default function CambiarClave() {
   const [claveNueva, setClaveNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [error, setError] = useState('');
-  const { usuario, marcarClaveCambiada } = useAuth();
+  const { usuario, iniciarSesion } = useAuth();
   const navigate = useNavigate();
 
   async function manejarCambio(e) {
@@ -18,11 +18,11 @@ export default function CambiarClave() {
     if (claveNueva !== confirmacion) return setError('La confirmación no coincide.');
 
     try {
-      await apiFetch('/auth/cambiar-clave', {
+      const sesion = await apiFetch('/auth/cambiar-clave', {
         method: 'POST',
         body: { claveActual, claveNueva }
       });
-      marcarClaveCambiada();
+      iniciarSesion(sesion);
       const esGestion = usuario && ['administrativo', 'direccion', 'ti'].includes(usuario.rol);
       navigate(esGestion ? '/dashboard' : '/mi-academico');
     } catch (err) {

@@ -1,3 +1,4 @@
+import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
 import { db } from '../db/index.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
@@ -6,14 +7,14 @@ import { consultarDatosReporte, generarCSV, generarXLSX, generarPDF } from '../s
 
 const router = express.Router();
 
-router.get('/', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION, ROLES.TI), (req, res) => {
-  res.json(consultarDatosReporte(db, req.query));
-});
+router.get('/', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), asynchronous(async (req, res) => {
+  res.json(await consultarDatosReporte(db, req.query));
+}));
 
-router.get('/exportar/:formato', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION, ROLES.TI), async (req, res, next) => {
+router.get('/exportar/:formato', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION), asynchronous(async (req, res, next) => {
   try {
     const { formato } = req.params;
-    const datos = consultarDatosReporte(db, req.query);
+    const datos = await consultarDatosReporte(db, req.query);
 
     if (formato === 'csv') {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -39,6 +40,6 @@ router.get('/exportar/:formato', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO
   } catch (err) {
     next(err);
   }
-});
+}));
 
 export default router;

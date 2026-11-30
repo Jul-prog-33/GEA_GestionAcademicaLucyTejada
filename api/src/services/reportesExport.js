@@ -1,28 +1,28 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 
-export function consultarDatosReporte(db, filtros = {}) {
+export async function consultarDatosReporte(db, filtros = {}) {
   const where = ['1=1'];
-  const params = {};
+  const params = [];
 
   if (filtros.periodoId) {
-    where.push('m.periodo_id = @periodoId');
-    params.periodoId = Number(filtros.periodoId);
+    params.push(Number(filtros.periodoId));
+    where.push('m.periodo_id = $' + params.length);
   }
   if (filtros.programaId) {
-    where.push('g.programa_id = @programaId');
-    params.programaId = Number(filtros.programaId);
+    params.push(Number(filtros.programaId));
+    where.push('g.programa_id = $' + params.length);
   }
   if (filtros.genero) {
-    where.push('e.genero = @genero');
-    params.genero = filtros.genero;
+    params.push(filtros.genero);
+    where.push('e.genero = $' + params.length);
   }
   if (filtros.barrioZona) {
-    where.push('e.barrio_zona = @barrioZona');
-    params.barrioZona = filtros.barrioZona;
+    params.push(filtros.barrioZona);
+    where.push('e.barrio_zona = $' + params.length);
   }
 
-  const filas = db.prepare(`
+  const filas = await db.all(`
     SELECT
       m.id AS matricula_id,
       per.nombre AS periodo,
@@ -44,7 +44,7 @@ export function consultarDatosReporte(db, filtros = {}) {
     LEFT JOIN evaluaciones ev ON ev.matricula_id = m.id
     WHERE ${where.join(' AND ')}
     ORDER BY per.nombre DESC, p.nombre ASC, e.apellidos ASC
-  `).all(params);
+  `, ...params);
 
   const participantesUnicos = new Set(filas.map((f) => f.estudiante_id)).size;
 

@@ -18,26 +18,26 @@ export class MatriculaService {
     return edad >= 18 ? new PoliticaAdulto() : new PoliticaMenorConAcudiente();
   }
 
-  matricular({ estudianteId, grupoId, solicitante, ip = null }) {
-    const estudiante = this.db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(estudianteId);
+  async matricular({ estudianteId, grupoId, solicitante, ip = null }) {
+    const estudiante = await this.db.one('SELECT * FROM estudiantes WHERE id = $1', estudianteId);
     if (!estudiante) throw new AppError(404, 'Estudiante no encontrado');
 
-    const grupo = this.db.prepare(`
+    const grupo = await this.db.one(`
       SELECT g.*, p.nombre AS programa_nombre
       FROM grupos g JOIN programas p ON p.id = g.programa_id
-      WHERE g.id = ?
-    `).get(grupoId);
+      WHERE g.id = $1
+    `, grupoId);
     if (!grupo) throw new AppError(404, 'Grupo no encontrado');
 
-    const periodo = this.db.prepare('SELECT * FROM periodos WHERE id = ?').get(grupo.periodo_id);
+    const periodo = await this.db.one('SELECT * FROM periodos WHERE id = $1', grupo.periodo_id);
     const edad = calcularEdad(estudiante.fecha_nacimiento);
 
     const politica = this.seleccionarPolitica(edad);
-    const { tipoSolicitante } = politica.validar({ estudiante, solicitante, edad, db: this.db });
+    const { tipoSolicitante } = await politica.validar({ estudiante, solicitante, edad, db: this.db });
 
-    this.validador.validarReglasAcademicas({ estudiante, grupo, periodo, edad, db: this.db });
+    await this.validador.validarReglasAcademicas({ estudiante, grupo, periodo, edad, db: this.db });
 
-    const correoDestino = resolverCorreoResponsable(estudiante, this.db);
+    const correoDestino = await resolverCorreoResponsable(estudiante, this.db);
     const eventoOutbox = {
       eventoTipo: 'MATRICULA_CONFIRMADA',
       destinatarioCorreo: correoDestino,
@@ -46,7 +46,7 @@ export class MatriculaService {
       payload: { estudianteId: estudiante.id, grupoId: grupo.id, periodoId: periodo.id }
     };
 
-    const matricula = this.repo.reservarYCrearMatricula({
+    const matricula = await this.repo.reservarYCrearMatricula({
       estudiante,
       grupo,
       periodo,
@@ -56,21 +56,21 @@ export class MatriculaService {
       ip
     });
 
-    publicadorEventos.emitir('MATRICULA_CONFIRMADA', { matricula, estudiante, grupo, db: this.db });
+    await publicadorEventos.emitir('MATRICULA_CONFIRMADA', { matricula, estudiante, grupo, db: this.db });
     return matricula;
   }
 
-  retirar({ matriculaId, motivoRetiro, actor, ip = null }) {
+  async retirar({ matriculaId, motivoRetiro, actor, ip = null }) {
     if (!motivoRetiro || !motivoRetiro.trim()) {
       throw new AppError(400, 'El motivo de retiro es obligatorio');
     }
-    const mat = this.db.prepare('SELECT * FROM matriculas WHERE id = ?').get(matriculaId);
+    const mat = await this.db.one('SELECT * FROM matriculas WHERE id = $1', matriculaId);
     if (!mat) throw new AppError(404, 'Matrícula no encontrada');
 
-    const estudiante = this.db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(mat.estudiante_id);
-    const correoDestino = resolverCorreoResponsable(estudiante, this.db);
+    const estudiante = await this.db.one('SELECT * FROM estudiantes WHERE id = $1', mat.estudiante_id);
+    const correoDestino = await resolverCorreoResponsable(estudiante, this.db);
 
-    return this.repo.cambiarEstadoMatricula({
+    return await this.repo.cambiarEstadoMatricula({
       matriculaId,
       nuevoEstado: 'retirada',
       motivoRetiro: motivoRetiro.trim(),
@@ -86,30 +86,30 @@ export class MatriculaService {
     });
   }
 
-  evaluarPerdidaCupoPorAusencias({ estudianteId, grupoId, actor = null }) {
-    const mat = this.db.prepare(`
+  async evaluarPerdidaCupoPorAusencias({ estudianteId, grupoId, actor = null }) {
+    const mat = await this.db.one(`
       SELECT m.*, p.max_ausencias_perdida_cupo
       FROM matriculas m
       JOIN periodos p ON p.id = m.periodo_id
-      WHERE m.estudiante_id = ? AND m.grupo_id = ? AND m.estado = 'activa'
-    `).get(estudianteId, grupoId);
+      WHERE m.estudiante_id = $1 AND m.grupo_id = $2 AND m.estado = 'activa'
+    `, estudianteId, grupoId);
 
     if (!mat) return null;
 
-    const { totalAusencias } = this.db.prepare(`
-      SELECT COUNT(*) AS totalAusencias
+    const { totalAusencias } = await this.db.one(`
+      SELECT COUNT(*) AS "totalAusencias"
       FROM asistencias a
       JOIN sesiones s ON s.id = a.sesion_id
-      WHERE a.estudiante_id = ? AND s.grupo_id = ?
+      WHERE a.estudiante_id = $1 AND s.grupo_id = $2
         AND s.estado = 'realizada'
         AND a.estado = 'Ausente'
-    `).get(estudianteId, grupoId);
+    `, estudianteId, grupoId);
 
     if (totalAusencias >= mat.max_ausencias_perdida_cupo) {
-      const estudiante = this.db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(estudianteId);
-      const correoDestino = resolverCorreoResponsable(estudiante, this.db);
+      const estudiante = await this.db.one('SELECT * FROM estudiantes WHERE id = $1', estudianteId);
+      const correoDestino = await resolverCorreoResponsable(estudiante, this.db);
 
-      const actualizada = this.repo.cambiarEstadoMatricula({
+      const actualizada = await this.repo.cambiarEstadoMatricula({
         matriculaId: mat.id,
         nuevoEstado: 'perdida_cupo',
         motivoRetiro: `Acumulación de ${totalAusencias} ausencias en sesiones realizadas`,
@@ -123,7 +123,7 @@ export class MatriculaService {
         }
       });
 
-      publicadorEventos.emitir('PERDIDA_CUPO', { matricula: actualizada, estudiante, totalAusencias, db: this.db });
+      await publicadorEventos.emitir('PERDIDA_CUPO', { matricula: actualizada, estudiante, totalAusencias, db: this.db });
       return actualizada;
     }
 

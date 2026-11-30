@@ -1,5 +1,6 @@
 import express from 'express';
-import cors from 'cors';
+import { resolve } from 'node:path';
+import { conConexion } from './db/index.js';
 import helmet from 'helmet';
 import authRoutes from './routes/auth.js';
 import usuariosRoutes from './routes/usuarios.js';
@@ -13,7 +14,6 @@ import observacionesRoutes from './routes/observaciones.js';
 import miRoutes from './routes/mi.js';
 import dashboardRoutes from './routes/dashboard.js';
 import reportesRoutes from './routes/reportes.js';
-import migracionRoutes from './routes/migracion.js';
 import { publicadorEventos } from './observers/PublicadorEventos.js';
 import { ObservadorMatricula } from './observers/ObservadorMatricula.js';
 import { ObservadorSeguimiento } from './observers/ObservadorSeguimiento.js';
@@ -26,31 +26,61 @@ publicadorEventos.suscribir('PERDIDA_CUPO', obsMatricula);
 publicadorEventos.suscribir('CAMBIO_HORARIO', obsSeguimiento);
 publicadorEventos.suscribir('EVALUACION_REGISTRADA', obsSeguimiento);
 
-const app = express();
-app.use(helmet());
-app.use(cors());
-app.use(express.json({ limit: '5mb' }));
-
-app.use('/api/auth', authRoutes);
-app.use('/api/usuarios', usuariosRoutes);
-app.use('/api/privacidad', privacidadRoutes);
-app.use('/api/periodos', periodosRoutes);
-app.use('/api/matriculas', matriculasRoutes);
-app.use('/api/sesiones', sesionesRoutes);
-app.use('/api/asistencia', asistenciaRoutes);
-app.use('/api/evaluaciones', evaluacionesRoutes);
-app.use('/api/observaciones', observacionesRoutes);
-app.use('/api/mi', miRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/reportes', reportesRoutes);
-app.use('/api/migracion', migracionRoutes);
-
-app.use((err, _req, res, _next) => {
-  const status = err.status || 500;
-  res.status(status).json({
-    error: err.message || 'Error interno del servidor',
-    code: err.code || 'INTERNAL_ERROR'
+export function createApp({ connection, jwtSecret, webDist, trustProxy = false } = {}) {
+  if (!connection) throw new Error('A PostgreSQL connection pool is required');
+  if (typeof jwtSecret !== 'string' || Buffer.byteLength(jwtSecret) < 32) {
+    throw new Error('JWT_SECRET must have at least 32 bytes');
+  }
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy);
+  app.locals.jwtSecret = jwtSecret;
+  app.use((_req, _res, next) => conConexion(connection, next));
+  app.use(helmet());
+  app.use(express.json({ limit: '1mb' }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/ready', (_req, res, next) => {
+    connection.query('SELECT 1 FROM periodos LIMIT 1')
+      .then(() => res.json({ ok: true }), () => res.status(503).json({
+        error: 'Base de datos no disponible',
+        code: 'NOT_READY'
+      }))
+      .catch(next);
   });
-});
 
-export default app;
+  app.use('/api/auth', authRoutes);
+  app.use('/api/usuarios', usuariosRoutes);
+  app.use('/api/privacidad', privacidadRoutes);
+  app.use('/api/periodos', periodosRoutes);
+  app.use('/api/matriculas', matriculasRoutes);
+  app.use('/api/sesiones', sesionesRoutes);
+  app.use('/api/asistencia', asistenciaRoutes);
+  app.use('/api/evaluaciones', evaluacionesRoutes);
+  app.use('/api/observaciones', observacionesRoutes);
+  app.use('/api/mi', miRoutes);
+  app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/reportes', reportesRoutes);
+
+  app.use('/api', (_req, res) => res.status(404).json({
+    error: 'Ruta no encontrada',
+    code: 'NOT_FOUND'
+  }));
+  if (webDist) {
+    app.use(express.static(webDist));
+    app.get('*', (_req, res) => res.sendFile(resolve(webDist, 'index.html')));
+  }
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    const conflict = err.code === '23505' || err.code === '23P01';
+    const invalid = ['23503', '23514', '22P02', '22007', '22008'].includes(err.code);
+    const status = conflict ? 409 : invalid ? 400 : err.status || 500;
+    if (status >= 500) console.error(JSON.stringify({ level: 'error', code: err.code ?? 'INTERNAL_ERROR' }));
+    const error = conflict ? 'El registro ya existe o entra en conflicto'
+      : invalid ? 'Los datos enviados no son válidos'
+      : err.type === 'entity.parse.failed' ? 'JSON inválido'
+      : status >= 500 ? 'Error interno del servidor' : err.message;
+    return res.status(status).json({ error, code: conflict ? 'CONFLICT' : invalid ? 'INVALID_INPUT'
+      : status >= 500 ? 'INTERNAL_ERROR' : err.code ?? 'REQUEST_ERROR' });
+  });
+  return app;
+}

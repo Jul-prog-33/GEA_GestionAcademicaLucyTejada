@@ -1,17 +1,14 @@
+import { hoyBogota } from '../validators.js';
 import { AppError } from '../errors.js';
 
-export function calcularEdad(fechaNacimientoISO, fechaReferencia = new Date()) {
-  const nac = new Date(fechaNacimientoISO);
-  let edad = fechaReferencia.getFullYear() - nac.getFullYear();
-  const m = fechaReferencia.getMonth() - nac.getMonth();
-  if (m < 0 || (m === 0 && fechaReferencia.getDate() < nac.getDate())) {
-    edad--;
-  }
-  return edad;
+export function calcularEdad(nacimiento, referencia = hoyBogota()) {
+  const fecha = typeof referencia === 'string' ? referencia : referencia.toISOString().slice(0, 10);
+  return Number(fecha.slice(0, 4)) - Number(nacimiento.slice(0, 4))
+    - Number(fecha.slice(5) < nacimiento.slice(5));
 }
 
 export class ValidadorMatricula {
-  validarReglasAcademicas({ estudiante, grupo, periodo, edad, db }) {
+  async validarReglasAcademicas({ estudiante, grupo, periodo, edad, db }) {
     if (!periodo || !periodo.vigente) {
       throw new AppError(400, 'El periodo académico del grupo no está vigente');
     }
@@ -25,10 +22,10 @@ export class ValidadorMatricula {
       );
     }
 
-    const matriculaActiva = db.prepare(`
+    const matriculaActiva = await db.one(`
       SELECT id FROM matriculas
-      WHERE estudiante_id = ? AND periodo_id = ? AND estado = 'activa'
-    `).get(estudiante.id, periodo.id);
+      WHERE estudiante_id = $1 AND periodo_id = $2 AND estado = 'activa'
+    `, estudiante.id, periodo.id);
 
     if (matriculaActiva) {
       throw new AppError(409, 'El estudiante ya cuenta con una matrícula activa en el periodo vigente');

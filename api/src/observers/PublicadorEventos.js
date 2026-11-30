@@ -10,14 +10,9 @@ export class PublicadorEventos {
     this.observadores.get(evento).push(observador);
   }
 
-  emitir(evento, payload) {
-    const lista = this.observadores.get(evento) || [];
-    for (const obs of lista) {
-      try {
-        obs.actualizar(evento, payload);
-      } catch (err) {
-        console.error(`[Observer:${evento}] Error no bloqueante:`, err.message);
-      }
+  async emitir(evento, payload) {
+    for (const observador of this.observadores.get(evento) ?? []) {
+      await observador.actualizar(evento, payload);
     }
   }
 }

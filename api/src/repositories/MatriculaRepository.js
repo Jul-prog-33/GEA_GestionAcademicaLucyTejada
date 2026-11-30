@@ -6,31 +6,30 @@ export class MatriculaRepository {
     this.db = db;
   }
 
-  reservarYCrearMatricula({ estudiante, grupo, periodo, solicitante, tipoSolicitante, eventoOutbox, ip }) {
-    const tx = this.db.transaction(() => {
-      const reserva = this.db.prepare(`
+  async reservarYCrearMatricula({ estudiante, grupo, periodo, solicitante, tipoSolicitante, eventoOutbox, ip }) {
+    const tx = async () => this.db.transaction(async () => {
+      const reserva = await this.db.run(`
         UPDATE grupos
         SET cupos_ocupados = cupos_ocupados + 1
-        WHERE id = ? AND cupos_ocupados < cupos AND activo = 1
-      `).run(grupo.id);
+        WHERE id = $1 AND cupos_ocupados < cupos AND activo = 1
+      `, grupo.id);
 
-      if (reserva.changes === 0) {
+      if (reserva.rowCount === 0) {
         throw new AppError(409, 'No hay cupos disponibles en este grupo', 'SIN_CUPOS');
       }
 
-      const res = this.db.prepare(`
+      const res = await this.db.one(`
         INSERT INTO matriculas (estudiante_id, grupo_id, periodo_id, solicitante_usuario_id, tipo_solicitante, estado)
-        VALUES (?, ?, ?, ?, ?, 'activa')
-      `).run(estudiante.id, grupo.id, periodo.id, solicitante.id, tipoSolicitante);
+        VALUES ($1, $2, $3, $4, $5, 'activa')
+       RETURNING id`, estudiante.id, grupo.id, periodo.id, solicitante.id, tipoSolicitante);
 
-      const matriculaId = res.lastInsertRowid;
+      const matriculaId = res.id;
 
       if (eventoOutbox) {
-        this.db.prepare(`
+        await this.db.run(`
           INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(
-          eventoOutbox.eventoTipo,
+          VALUES ($1, $2, $3, $4, $5)
+        `, eventoOutbox.eventoTipo,
           eventoOutbox.destinatarioCorreo,
           eventoOutbox.asunto,
           eventoOutbox.cuerpo,
@@ -38,7 +37,7 @@ export class MatriculaRepository {
         );
       }
 
-      registrarAuditoria({
+      await registrarAuditoria({
         usuarioId: solicitante.id,
         rol: solicitante.rol,
         accion: 'MATRICULA_CREADA',
@@ -49,36 +48,35 @@ export class MatriculaRepository {
         ip
       }, this.db);
 
-      return this.db.prepare('SELECT * FROM matriculas WHERE id = ?').get(matriculaId);
+      return await this.db.one('SELECT * FROM matriculas WHERE id = $1', matriculaId);
     });
 
-    return tx.immediate();
+    return await tx();
   }
 
-  cambiarEstadoMatricula({ matriculaId, nuevoEstado, motivoRetiro = null, actor, eventoOutbox = null, ip = null }) {
-    const tx = this.db.transaction(() => {
-      const mat = this.db.prepare('SELECT * FROM matriculas WHERE id = ?').get(matriculaId);
+  async cambiarEstadoMatricula({ matriculaId, nuevoEstado, motivoRetiro = null, actor, eventoOutbox = null, ip = null }) {
+    const tx = async () => this.db.transaction(async () => {
+      const mat = await this.db.one('SELECT * FROM matriculas WHERE id = $1', matriculaId);
       if (!mat) throw new AppError(404, 'Matrícula no encontrada');
       if (mat.estado !== 'activa') throw new AppError(400, 'Solo se puede modificar una matrícula activa');
 
-      this.db.prepare(`
+      await this.db.run(`
         UPDATE matriculas
-        SET estado = ?, motivo_retiro = ?, actualizado_en = datetime('now')
-        WHERE id = ?
-      `).run(nuevoEstado, motivoRetiro, matriculaId);
+        SET estado = $1, motivo_retiro = $2, actualizado_en = CURRENT_TIMESTAMP
+        WHERE id = $3
+      `, nuevoEstado, motivoRetiro, matriculaId);
 
-      this.db.prepare(`
+      await this.db.run(`
         UPDATE grupos
         SET cupos_ocupados = CASE WHEN cupos_ocupados > 0 THEN cupos_ocupados - 1 ELSE 0 END
-        WHERE id = ?
-      `).run(mat.grupo_id);
+        WHERE id = $1
+      `, mat.grupo_id);
 
       if (eventoOutbox) {
-        this.db.prepare(`
+        await this.db.run(`
           INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(
-          eventoOutbox.eventoTipo,
+          VALUES ($1, $2, $3, $4, $5)
+        `, eventoOutbox.eventoTipo,
           eventoOutbox.destinatarioCorreo,
           eventoOutbox.asunto,
           eventoOutbox.cuerpo,
@@ -86,7 +84,7 @@ export class MatriculaRepository {
         );
       }
 
-      registrarAuditoria({
+      await registrarAuditoria({
         usuarioId: actor?.id || null,
         rol: actor?.rol || 'sistema',
         accion: nuevoEstado === 'retirada' ? 'MATRICULA_RETIRADA' : 'PERDIDA_CUPO_AUSENCIAS',
@@ -97,9 +95,9 @@ export class MatriculaRepository {
         ip
       }, this.db);
 
-      return this.db.prepare('SELECT * FROM matriculas WHERE id = ?').get(matriculaId);
+      return await this.db.one('SELECT * FROM matriculas WHERE id = $1', matriculaId);
     });
 
-    return tx.immediate();
+    return await tx();
   }
 }
