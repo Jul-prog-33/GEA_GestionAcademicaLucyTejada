@@ -1,3 +1,4 @@
+import monitoreoRoutes from './routes/monitoreo.js';
 import express from 'express';
 import { resolve } from 'node:path';
 import { registrarAuditoria } from './services/auditoria.js';
@@ -82,6 +83,7 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   app.use('/api/reportes', reportesRoutes);
   app.use('/api/migracion', migracionRoutes);
 
+  app.use('/api', monitoreoRoutes);
   app.use('/api', ofertaRoutes);
   app.use('/api', personasRoutes);
   app.use('/api', (_req, res) => res.status(404).json({

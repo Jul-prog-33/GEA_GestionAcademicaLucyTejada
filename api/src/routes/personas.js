@@ -17,7 +17,7 @@ const admin = autorizarRoles(ROLES.ADMINISTRATIVO);
 const identidad = z.object({ nombres: textoCorto, apellidos: textoCorto, correo: correoValido });
 const contacto = documento.merge(domicilio);
 const genero = z.enum(['Femenino', 'Masculino', 'No binario', 'Prefiere no decir']);
-const estudiante = contacto.extend({
+export const estudiante = contacto.extend({
   nombres: textoCorto, apellidos: textoCorto, fecha_nacimiento: fechaIso, genero,
   acudiente_id: idNumero.optional(), correo: correoValido.optional()
 });

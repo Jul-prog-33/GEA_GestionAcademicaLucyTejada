@@ -62,11 +62,11 @@ router.get('/:id', asynchronous(async (req, res) => {
   res.json(datos);
 }));
 
-router.get('/:id/matriculas', asynchronous(async (req, res) => {
+router.get(['/:id/matriculas','/:id/estudiantes'], asynchronous(async (req, res) => {
   const id = validar(idNumero, req.params.id);
   await exigirGrupo(req, id);
   const q = validar(paginacion, req.query);
-  res.json(await db.all(`SELECT m.id,m.estudiante_id,m.estado,e.nombres,e.apellidos
+  res.json(await db.all(`SELECT m.id,m.id AS matricula_id,m.estudiante_id,m.estado,e.nombres,e.apellidos
     FROM matriculas m JOIN estudiantes e ON e.id = m.estudiante_id
     WHERE m.grupo_id = $1 AND strpos(lower(e.nombres || ' ' || e.apellidos), lower($2)) > 0
     ORDER BY e.apellidos,e.nombres,m.id LIMIT $3 OFFSET $4`, id, q.buscar,q.limite,offset(q)));

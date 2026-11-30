@@ -1,3 +1,5 @@
+import { offset,paginacion } from '../services/gestion.js';
+import { exigirGrupo } from './grupos.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -10,6 +12,15 @@ import { auditarGestion } from '../services/gestion.js';
 import { fechaIso, hoyBogota, idNumero, validar } from '../validators.js';
 
 const router = express.Router();
+
+router.get('/grupo/:grupoId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR),asynchronous(async (req,res) => {
+ const id=validar(idNumero,req.params.grupoId);
+ await exigirGrupo(req,id);
+ const q=validar(paginacion.extend({ estudianteId:idNumero.optional() }),req.query);
+ res.json(await db.all(`SELECT o.*,e.nombres,e.apellidos FROM observaciones o JOIN estudiantes e ON e.id=o.estudiante_id
+ WHERE o.grupo_id=$1 AND ($2::int IS NULL OR o.estudiante_id=$2) ORDER BY fecha DESC,o.id DESC LIMIT $3 OFFSET $4`,
+ id,q.estudianteId,q.limite,offset(q)));
+}));
 
 router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
   const d = validar(z.object({ estudianteId: idNumero, grupoId: idNumero, fecha: fechaIso.optional(),

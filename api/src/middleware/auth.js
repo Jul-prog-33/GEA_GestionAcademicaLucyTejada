@@ -1,3 +1,4 @@
+import { idNumero, validar } from '../validators.js';
 import { asynchronous } from './asynchronous.js';
 import jwt from 'jsonwebtoken';
 import { db } from '../db/index.js';
@@ -6,6 +7,7 @@ import { registrarAuditoria } from '../services/auditoria.js';
 
 
 export const autenticar = asynchronous(async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) {
@@ -65,7 +67,7 @@ export function autorizarRoles(...rolesPermitidos) {
 
 export function verificarPropiedadEstudiante(obtenerEstudianteId) {
   return asynchronous(async (req, res, next) => {
-    const estudianteId = Number(obtenerEstudianteId(req));
+    const estudianteId = validar(idNumero, obtenerEstudianteId(req));
     const { id: usuarioId, rol } = req.user;
 
     if (rol === ROLES.ADMINISTRATIVO) {

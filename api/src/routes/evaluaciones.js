@@ -1,3 +1,5 @@
+import { offset,paginacion } from '../services/gestion.js';
+import { exigirMatricula } from '../services/lecturaAcademica.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -12,6 +14,18 @@ import { publicadorEventos } from '../observers/PublicadorEventos.js';
 
 const router = express.Router();
 const ESCALA = { Bajo: 1, Intermedio: 2, Alto: 3 };
+
+const lectura = autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR,ROLES.ESTUDIANTE,ROLES.ACUDIENTE);
+for (const historial of [false,true]) {
+ router.get('/matricula/:matriculaId'+(historial?'/historial':''),autenticar,lectura,asynchronous(async (req,res) => {
+  const id=validar(idNumero,req.params.matriculaId);
+  await exigirMatricula(req,id);
+  if (!historial) return res.json(await db.one('SELECT * FROM evaluaciones WHERE matricula_id=$1',id) ?? null);
+  const q=validar(paginacion,req.query);
+  res.json(await db.all(`SELECT h.* FROM evaluaciones_historial h JOIN evaluaciones e ON e.id=h.evaluacion_id
+    WHERE e.matricula_id=$1 ORDER BY h.id DESC LIMIT $2 OFFSET $3`,id,q.limite,offset(q)));
+ }));
+}
 
 router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
   const d = validar(z.object({ matriculaId: idNumero, nivel: z.enum(['Bajo', 'Intermedio', 'Alto']),

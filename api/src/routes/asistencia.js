@@ -1,3 +1,5 @@
+import { vigenciaEnSesion } from '../services/lecturaAcademica.js';
+import { exigirGrupo } from './grupos.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -14,6 +16,27 @@ const router = express.Router();
 const body = z.object({ registros: z.array(z.object({ estudianteId: idNumero, estado: z.enum(['Presente', 'Ausente']) }))
   .min(1).max(1000).refine(list => new Set(list.map(item => item.estudianteId)).size === list.length) });
 
+async function listaAsistencia(id) {
+ const filas=await db.all(`SELECT DISTINCT ON (e.id) e.id AS estudiante_id,e.nombres,e.apellidos,
+  COALESCE(a.matricula_id,m.id) AS matricula_id,a.id AS asistencia_id,a.estado
+  FROM sesiones s JOIN matriculas m ON m.grupo_id=s.grupo_id JOIN estudiantes e ON e.id=m.estudiante_id
+  LEFT JOIN asistencias a ON a.sesion_id=s.id AND a.estudiante_id=e.id
+  WHERE s.id=$1 AND s.estado <> 'cancelada' AND (a.id IS NOT NULL OR (${vigenciaEnSesion}))
+  ORDER BY e.id,m.creado_en DESC,m.id DESC`,id);
+ const presentes=filas.filter(f => f.estado==='Presente').length;
+ const ausentes=filas.filter(f => f.estado==='Ausente').length;
+ const registrados=presentes+ausentes;
+ return { estudiantes:filas,elegibles:filas.length,registrados,presentes,ausentes,
+   sinRegistrar:filas.length-registrados,porcentajeAsistencia:registrados ? 100*presentes/registrados : null };
+}
+router.get('/sesion/:sesionId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLES.EDUCADOR),asynchronous(async (req,res) => {
+ const id=validar(idNumero,req.params.sesionId);
+ const sesion=await db.one('SELECT id,grupo_id,fecha,hora_inicio,hora_fin,estado FROM sesiones WHERE id=$1',id);
+ if (!sesion) throw new AppError(404,'Sesión no encontrada');
+ await exigirGrupo(req,sesion.grupo_id);
+ res.json({ sesion,...await listaAsistencia(id) });
+}));
+
 router.post('/sesion/:sesionId', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
   const sesionId = validar(idNumero, req.params.sesionId);
   const { registros } = validar(body, req.body);
@@ -25,8 +48,8 @@ router.post('/sesion/:sesionId', autenticar, autorizarRoles(ROLES.EDUCADOR), asy
     for (const { estudianteId, estado } of registros) {
       const previa = await db.one('SELECT estado, matricula_id FROM asistencias WHERE sesion_id = $1 AND estudiante_id = $2', sesionId, estudianteId);
       const mat = previa ? null : await db.one(`SELECT m.id FROM matriculas m JOIN sesiones s ON s.id = $3
-        WHERE m.estudiante_id = $1 AND m.grupo_id = $2 AND m.estado = 'activa'
-          AND (m.creado_en AT TIME ZONE 'America/Bogota')::date <= s.fecha FOR UPDATE OF m`, estudianteId, grupo.id, sesionId);
+        WHERE m.estudiante_id = $1 AND m.grupo_id = $2 AND (${vigenciaEnSesion})
+        ORDER BY m.creado_en DESC,m.id DESC LIMIT 1 FOR UPDATE OF m`, estudianteId, grupo.id, sesionId);
       if (!previa && !mat) throw new AppError(409, 'El estudiante no tenía matrícula elegible para esta sesión');
       if (previa?.estado === estado) continue;
       const matriculaRegistroId = previa?.matricula_id ?? mat?.id ?? null;
@@ -45,7 +68,7 @@ router.post('/sesion/:sesionId', autenticar, autorizarRoles(ROLES.EDUCADOR), asy
     }
     return perdidas;
   });
-  res.json({ ok: true, sesionId, registrosProcesados: registros.length, perdidasCupo });
+  res.json({ ok: true, sesionId, registrosProcesados: registros.length, perdidasCupo,...await listaAsistencia(sesionId) });
 }));
 
 export default router;
