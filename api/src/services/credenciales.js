@@ -15,6 +15,7 @@ export async function crearCredencial(usuarioId, proposito, minutos, secretoPend
 }
 
 export async function notificarCredencial(usuario, proposito, minutos) {
+  await db.run('DELETE FROM credenciales_un_uso WHERE usuario_id=$1 AND proposito=$2',usuario.id,proposito);
   const token = await crearCredencial(usuario.id, proposito, minutos);
   const titulo = proposito === 'activacion' ? 'Activación de cuenta GEA' : 'Recuperación de contraseña GEA';
   await encolarNotificacion({
@@ -22,7 +23,10 @@ export async function notificarCredencial(usuario, proposito, minutos) {
     destinatarioCorreo: usuario.correo,
     asunto: titulo,
     minutosValidez: minutos,
-    cuerpo: titulo + '. Código de un solo uso (vence en ' + minutos + ' minutos)\n' + token
+    protegido: true,
+    payload: { credencial:huella(token),usuarioId:usuario.id },
+    claveEvento: proposito+':'+huella(token),
+    cuerpo: titulo + '. Ingrese el código en el portal. ' + (usuario.debe_cambiar_clave && proposito==='activacion' ? 'Establezca su contraseña durante la activación. ' : '') + 'Código de un solo uso (vence en ' + minutos + ' minutos)\n' + token
   });
 }
 

@@ -195,7 +195,7 @@ router.post('/recuperar', asynchronous(async (req, res) => {
   const { correo } = validar(correoSchema, req.body);
   await db.transaction(async () => {
     const user = await db.one(`
-      SELECT id, correo, rol, activo, verificado_en FROM usuarios WHERE lower(correo) = $1 FOR UPDATE
+      SELECT id, correo, rol, activo, verificado_en, debe_cambiar_clave FROM usuarios WHERE lower(correo) = $1 FOR UPDATE
     `, correo);
     if (!user || (!user.activo && user.verificado_en)) return;
     const proposito = user.verificado_en ? 'recuperacion' : 'activacion';
@@ -209,7 +209,7 @@ router.post('/recuperar', asynchronous(async (req, res) => {
 for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'recuperacion']]) {
   router.post(ruta, asynchronous(async (req, res) => {
     const esquema = z.object({ token: tokenSchema });
-    const { token, clave } = validar(proposito === 'activacion' ? esquema : esquema.extend({ clave: claveValida }), req.body);
+    const { token, clave } = validar(esquema.extend({ clave: proposito==='activacion' ? claveValida.optional() : claveValida }),req.body);
     const hash = clave ? await hashPassword(clave) : null;
     await db.transaction(async () => {
       const digest = huella(token);
@@ -223,7 +223,8 @@ for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'r
       const usada = await db.run('DELETE FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now()', digest);
       if (!usada.rowCount || (!user.activo && user.verificado_en)) throw new AppError(400, 'Código inválido o expirado');
       if (proposito === 'activacion') {
-        await db.run('UPDATE usuarios SET activo = 1, verificado_en = now() WHERE id = $1', user.id);
+        if (user.debe_cambiar_clave && !hash) throw new AppError(400,'Establezca una contraseña para aceptar la invitación');
+        await db.run('UPDATE usuarios SET activo=1,verificado_en=now(),password_hash=coalesce($2,password_hash),debe_cambiar_clave=0 WHERE id=$1',user.id,hash);
         await db.run('UPDATE estudiantes SET activo=1 WHERE usuario_id=$1',user.id);
         await db.run('UPDATE acudientes SET activo=1 WHERE usuario_id=$1',user.id);
       } else {

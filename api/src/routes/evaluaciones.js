@@ -42,11 +42,11 @@ router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async 
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (matricula_id) DO UPDATE SET nivel = excluded.nivel,
         puntaje = excluded.puntaje, comentario = excluded.comentario, educador_id = excluded.educador_id
       RETURNING *`, mat.id, mat.estudiante_id, mat.grupo_id, mat.periodo_id, req.user.id, d.nivel, ESCALA[d.nivel], d.comentario);
-    await db.run('INSERT INTO evaluaciones_historial (evaluacion_id,educador_id,nivel,comentario) VALUES ($1,$2,$3,$4)',
+    const revision = await db.one('INSERT INTO evaluaciones_historial (evaluacion_id,educador_id,nivel,comentario) VALUES ($1,$2,$3,$4) RETURNING id',
       actual.id, req.user.id, d.nivel, d.comentario);
     await auditarGestion(req, previa ? 'EVALUACION_MODIFICADA' : 'EVALUACION_REGISTRADA', 'evaluacion', actual.id);
     const estudiante = await db.one('SELECT id,nombres,apellidos FROM estudiantes WHERE id = $1', mat.estudiante_id);
-    await publicadorEventos.emitir('EVALUACION_REGISTRADA', { estudiante, grupo, detalle: { nivel: d.nivel }, db });
+    await publicadorEventos.emitir('EVALUACION_REGISTRADA', { estudiante, grupo, detalle: { nivel: d.nivel, revision:revision.id, evaluacionId:actual.id }, db });
     return actual;
   });
   res.status(201).json(evaluacion);

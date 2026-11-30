@@ -32,6 +32,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:-local-demo-outbox-key-only-for-development}
       DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:-gea_runtime_demo}@db:5432/gea
       TRUST_PROXY: "1"
       JWT_SECRET: ${JWT_SECRET:-local-demo-only-change-this-key-12345678}
@@ -50,6 +51,7 @@ services:
     command: ["node", "api/src/worker.js"]
     stop_grace_period: 50s
     environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:-local-demo-outbox-key-only-for-development}
       DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:-gea_runtime_demo}@db:5432/gea
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}

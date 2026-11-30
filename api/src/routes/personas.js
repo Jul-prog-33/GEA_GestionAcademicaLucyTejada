@@ -10,7 +10,6 @@ import { correoValido, documento, domicilio, fechaIso, hoyBogota, idNumero, text
 import { calcularEdad } from '../services/ValidadorMatricula.js';
 import { hashPassword, generarClaveTemporal } from '../services/passwords.js';
 import { notificarCredencial,revocarCredenciales } from '../services/credenciales.js';
-import { encolarNotificacion } from '../services/notificaciones.js';
 
 const router = express.Router();
 const admin = autorizarRoles(ROLES.ADMINISTRATIVO);
@@ -26,10 +25,9 @@ const educator = identidad.extend({ especialidad: textoCorto, telefono: z.string
 async function cuentaAsistida(d, rol) {
   const clave = generarClaveTemporal();
   const user = await db.one(`INSERT INTO usuarios (correo,password_hash,rol,nombres,apellidos,activo,debe_cambiar_clave)
-    VALUES ($1,$2,$3,$4,$5,0,1) RETURNING id, correo`, d.correo, await hashPassword(clave), rol, d.nombres, d.apellidos);
+    VALUES ($1,$2,$3,$4,$5,0,1) RETURNING id, correo, debe_cambiar_clave`, d.correo, await hashPassword(clave), rol, d.nombres, d.apellidos);
   await notificarCredencial(user, 'activacion', 1440);
-  await encolarNotificacion({ eventoTipo: 'CLAVE_TEMPORAL', destinatarioCorreo: user.correo,
-    asunto: 'Contraseña temporal GEA', cuerpo: 'Su contraseña temporal es ' + clave });
+
   return user.id;
 }
 

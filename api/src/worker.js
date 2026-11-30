@@ -11,8 +11,9 @@ await ejecutarPeriodicamente({
   ejecutar: () => conConexion(connection, async () => {
     await programarRecordatorios24h();
     await procesarOutbox(db, transporter);
-    await db.run("DELETE FROM intentos_auth WHERE ventana < now() - interval '1 day'");
-    await db.run("DELETE FROM credenciales_un_uso WHERE vence_en <= now()");
-    await db.run("DELETE FROM sesiones_usuario WHERE vence_en < now() - interval '1 day'");
+    await db.run("DELETE FROM intentos_auth WHERE clave IN (SELECT clave FROM intentos_auth WHERE ventana<now()-interval '1 day' LIMIT 500)");
+    await db.run("DELETE FROM credenciales_un_uso WHERE huella IN (SELECT huella FROM credenciales_un_uso WHERE vence_en<=now() LIMIT 500)");
+    await db.run("DELETE FROM sesiones_usuario WHERE id IN (SELECT id FROM sesiones_usuario WHERE vence_en<now()-interval '1 day' LIMIT 500)");
+    await db.run("DELETE FROM reportes_jobs WHERE id IN (SELECT id FROM reportes_jobs WHERE creado_en<now()-interval '7 days' AND (lease_hasta IS NULL OR lease_hasta<now()) LIMIT 100 FOR UPDATE SKIP LOCKED)");
   })
 });

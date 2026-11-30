@@ -8,7 +8,6 @@ import { ROLES } from '../roles.js';
 import { hashPassword, generarClaveTemporal } from '../services/passwords.js';
 import { registrarAuditoria } from '../services/auditoria.js';
 import { notificarCredencial, revocarCredenciales } from '../services/credenciales.js';
-import { encolarNotificacion } from '../services/notificaciones.js';
 import { correoValido, idNumero, textoCorto, validar } from '../validators.js';
 import { AppError } from '../errors.js';
 
@@ -76,8 +75,7 @@ router.post('/', autorizarRoles(ROLES.TI, ROLES.ADMINISTRATIVO), asynchronous(as
       VALUES ($1,$2,$3,$4,$5,0,1) RETURNING ${campos}
     `, d.correo, hash, d.rol, d.nombres, d.apellidos);
     await notificarCredencial(creado, 'activacion', 1440);
-    await encolarNotificacion({ eventoTipo: 'CLAVE_TEMPORAL', destinatarioCorreo: d.correo,
-      asunto: 'Contraseña temporal GEA', cuerpo: 'Su contraseña temporal es ' + temporal });
+
     await auditar(req, 'USUARIO_CREADO', creado.id);
     return creado;
   });

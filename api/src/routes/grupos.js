@@ -107,16 +107,17 @@ async function guardar(req, id, datos) {
     const texto = orden.map(h => dias[h.dia - 1] + ' ' + h.inicio + '–' + h.fin).join(', ');
     const valores = [d.programa_id,d.periodo_id,d.educador_id,d.salon_id,d.codigo,oferta.salon,texto,
       d.edad_minima,d.edad_maxima,d.cupos,d.activo];
+    const cambioAgenda=previo && (previo.salon_id!==d.salon_id || previo.horario_texto!==texto);
     const row = id
       ? await db.one(`UPDATE grupos SET programa_id=$1,periodo_id=$2,educador_id=$3,salon_id=$4,codigo=$5,
-        salon=$6,horario_texto=$7,edad_minima=$8,edad_maxima=$9,cupos=$10,activo=$11 WHERE id=$12 RETURNING id`, ...valores, id)
+        salon=$6,horario_texto=$7,edad_minima=$8,edad_maxima=$9,cupos=$10,activo=$11,revision_agenda=revision_agenda+$13 WHERE id=$12 RETURNING id`, ...valores, id, Number(Boolean(cambioAgenda)))
       : await db.one(`INSERT INTO grupos (programa_id,periodo_id,educador_id,salon_id,codigo,salon,
         horario_texto,edad_minima,edad_maxima,cupos,activo) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, ...valores);
     if (id) await db.run('DELETE FROM horarios_grupo WHERE grupo_id = $1', id);
     for (const h of orden) await db.run('INSERT INTO horarios_grupo (grupo_id,dia,inicio,fin) VALUES ($1,$2,$3,$4)', row.id,h.dia,h.inicio,h.fin);
     await auditarGestion(req, id ? 'GRUPO_ACTUALIZADO' : 'GRUPO_CREADO', 'grupo', row.id);
     const actualizado = await db.one(seleccionar + ' WHERE g.id = $1', row.id);
-    if (previo && (previo.salon_id !== actualizado.salon_id || previo.horario_texto !== actualizado.horario_texto)) {
+    if (cambioAgenda) {
       await publicadorEventos.emitir('CAMBIO_HORARIO', { grupo: actualizado, db });
     }
     return actualizado;

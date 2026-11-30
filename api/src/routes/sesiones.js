@@ -51,8 +51,8 @@ for (const [ruta, evento] of [['reprogramar', 'CAMBIO_HORARIO'], ['cancelar', 'S
       if (sesion.estado !== 'programada') throw new AppError(409, 'La sesión ya fue realizada o cancelada');
       if (ruta === 'reprogramar') await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin,id);
       const actual = ruta === 'cancelar'
-        ? await db.one("UPDATE sesiones SET estado = 'cancelada', motivo_cancelacion = $1 WHERE id = $2 RETURNING *", d.motivoCancelacion, id)
-        : await db.one(`UPDATE sesiones SET fecha = $1, hora_inicio = $2, hora_fin = $3, recordatorio_enviado = 0
+        ? await db.one("UPDATE sesiones SET estado = 'cancelada', revision_agenda=revision_agenda+1, motivo_cancelacion = $1 WHERE id = $2 RETURNING *", d.motivoCancelacion, id)
+        : await db.one(`UPDATE sesiones SET fecha = $1, hora_inicio = $2, hora_fin = $3, revision_agenda=revision_agenda+1
           WHERE id = $4 RETURNING *`, d.fecha,d.horaInicio,d.horaFin,id);
       await auditarGestion(req, ruta === 'cancelar' ? 'SESION_CANCELADA' : 'SESION_REPROGRAMADA', 'sesion', id);
       await publicadorEventos.emitir(evento, { grupo, sesion: actual, db });

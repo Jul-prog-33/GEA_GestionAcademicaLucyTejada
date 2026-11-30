@@ -69,7 +69,7 @@ for (const [ruta, previo, estado, vigente] of [['activar', 'planned', 'active', 
         estado, vigente, id, previo);
       if (!result) throw new AppError(409, 'Transición de periodo inválida');
       if (!vigente) {
-        const finalizadas = await db.run("UPDATE matriculas SET estado = 'finalizada', actualizado_en = now() WHERE periodo_id = $1 AND estado = 'activa'", id);
+        const finalizadas = await db.run("UPDATE matriculas SET estado = 'finalizada', actualizado_en = clock_timestamp() WHERE periodo_id = $1 AND estado = 'activa'", id);
         await auditarGestion(req, 'PERIODO_CERRADO', 'periodo', id, { finalizadas: finalizadas.rowCount });
       } else {
         const grupos = await db.all('SELECT * FROM grupos WHERE periodo_id=$1 AND activo=1 ORDER BY id',id);

@@ -27,7 +27,7 @@ export class MatriculaRepository {
 
   async cambiarEstadoMatricula({ matriculaId, nuevoEstado, motivoRetiro, actor, eventoOutbox, ip }) {
     const matricula = await this.db.one(`UPDATE matriculas
-      SET estado = $1, motivo_retiro = $2, actualizado_en = now()
+      SET estado = $1, motivo_retiro = $2, actualizado_en = clock_timestamp()
       WHERE id = $3 AND estado = 'activa' RETURNING *`, nuevoEstado, motivoRetiro, matriculaId);
     if (!matricula) throw new AppError(409, 'Solo se puede modificar una matrícula activa');
     await registrarAuditoria({

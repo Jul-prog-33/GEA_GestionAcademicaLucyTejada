@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { cifrarCuerpo } from './cifradoOutbox.js';
 import nodemailer from 'nodemailer';
 import { db as defaultDb } from '../db/index.js';
 
@@ -10,13 +12,16 @@ export async function resolverCorreoResponsable(estudiante, conexion = defaultDb
   return row?.correo ?? null;
 }
 
-export async function encolarNotificacion({ eventoTipo, destinatarioCorreo, asunto, cuerpo, payload = {}, claveEvento = null, minutosValidez = null }, conexion = defaultDb) {
+export const claveDestinatario = correo => createHash('sha256').update(correo).digest('hex');
+
+export async function encolarNotificacion({ eventoTipo, destinatarioCorreo, asunto, cuerpo, payload = {}, claveEvento = null, minutosValidez = null, protegido = false }, conexion = defaultDb) {
   if (!destinatarioCorreo) return null;
+  const contenido=protegido ? cifrarCuerpo(cuerpo,eventoTipo) : cuerpo;
   return conexion.run(`
-    INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json, clave_evento, vence_en)
-    VALUES ($1, $2, $3, $4, $5, $6, now() + $7::integer * interval '1 minute')
+    INSERT INTO outbox_notificaciones (evento_tipo, destinatario_correo, asunto, cuerpo, payload_json, clave_evento, vence_en, protegido)
+    VALUES ($1, $2, $3, $4, $5, $6, now() + $7::integer * interval '1 minute',$8)
     ON CONFLICT (clave_evento) DO NOTHING
-  `, eventoTipo, destinatarioCorreo, asunto, cuerpo, JSON.stringify(payload), claveEvento, minutosValidez);
+  `, eventoTipo, destinatarioCorreo, asunto, contenido, JSON.stringify(payload), claveEvento, minutosValidez, protegido);
 }
 
 export function crearTransporterSMTP() {

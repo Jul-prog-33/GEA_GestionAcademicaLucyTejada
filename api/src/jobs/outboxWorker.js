@@ -1,3 +1,4 @@
+import { leerCuerpo } from '../services/cifradoOutbox.js';
 import { randomUUID } from 'node:crypto';
 import { resolverCorreoResponsable } from '../services/notificaciones.js';
 
@@ -6,8 +7,8 @@ const MAX_INTENTOS = 5;
 export async function procesarOutbox(conexion, transporter) {
   const expirados = await conexion.run(`UPDATE outbox_notificaciones
     SET estado = 'fallido', reintentos = $1, ultimo_error = 'ENTREGA_EXPIRADA', cuerpo = '', lease_id = NULL, lease_hasta = NULL
-    WHERE estado <> 'enviado' AND reintentos < $1 AND vence_en <= now()
-      AND (lease_hasta IS NULL OR lease_hasta <= now())`, MAX_INTENTOS);
+    WHERE id IN (SELECT id FROM outbox_notificaciones WHERE estado<>'enviado' AND reintentos<$1
+      AND vence_en<=now() AND (lease_hasta IS NULL OR lease_hasta<=now()) ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)`, MAX_INTENTOS);
   const lease = randomUUID();
   let enviados = 0;
   let fallidos = expirados.rowCount;
@@ -22,28 +23,36 @@ export async function procesarOutbox(conexion, transporter) {
     FROM candidato c WHERE o.id = c.id RETURNING o.*`, MAX_INTENTOS, lease);
     if (!item) break;
     try {
-      const { estudianteId, sesionId, fecha, hora } = JSON.parse(item.payload_json);
-      if (item.evento_tipo === 'RECORDATORIO_CLASE' && !await conexion.one(`
-        SELECT id FROM sesiones WHERE id = $1 AND estado = 'programada' AND fecha = $2 AND hora_inicio = $3
-          AND (fecha + hora_inicio) AT TIME ZONE 'America/Bogota' > now()
-      `, sesionId, fecha, hora)) {
-        await conexion.run(`UPDATE outbox_notificaciones SET estado = 'fallido', reintentos = $1, cuerpo = '',
-          lease_id = NULL, lease_hasta = NULL, ultimo_error = 'SESION_NO_VIGENTE'
-          WHERE id = $2 AND lease_id = $3`, MAX_INTENTOS, item.id, lease);
-        fallidos++;
-        continue;
-      }
-      if (estudianteId && await resolverCorreoResponsable({ id: estudianteId }, conexion) !== item.destinatario_correo) {
-        await conexion.run(`UPDATE outbox_notificaciones SET estado = 'fallido', reintentos = $1, cuerpo = '',
-          lease_id = NULL, lease_hasta = NULL, ultimo_error = 'DESTINATARIO_NO_AUTORIZADO'
-          WHERE id = $2 AND lease_id = $3`, MAX_INTENTOS, item.id, lease);
+      const payload=JSON.parse(item.payload_json);
+      const { estudianteId,sesionId,fecha,hora }=payload;
+      const credencialValida=!payload.credencial || await conexion.one(`SELECT 1 FROM credenciales_un_uso c
+        JOIN usuarios u ON u.id=c.usuario_id WHERE c.huella=$1 AND c.usuario_id=$2 AND c.vence_en>now()
+        AND u.correo=$3 AND ((c.proposito='activacion' AND u.verificado_en IS NULL) OR (c.proposito='recuperacion' AND u.activo=1))`,
+        payload.credencial,payload.usuarioId,item.destinatario_correo);
+      const sesionValida=!sesionId || await conexion.one(`SELECT 1 FROM sesiones s JOIN grupos g ON g.id=s.grupo_id
+        JOIN periodos p ON p.id=g.periodo_id WHERE s.id=$1 AND g.activo=1 AND p.estado<>'closed'
+        AND ($2::int IS NULL OR s.revision_agenda=$2)
+        AND CASE WHEN $3='SESION_CANCELADA' THEN s.estado='cancelada' ELSE s.estado='programada' END
+        AND ($4::date IS NULL OR s.fecha=$4) AND ($5::time IS NULL OR s.hora_inicio=$5)
+        AND ($3<>'RECORDATORIO_CLASE' OR (s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota'>now())`,
+        sesionId,payload.revision,item.evento_tipo,fecha,hora);
+      const matriculaActiva=!['RECORDATORIO_CLASE','CAMBIO_HORARIO','SESION_CANCELADA','MATRICULA_CONFIRMADA'].includes(item.evento_tipo)
+        || !estudianteId || await conexion.one(`SELECT 1 FROM matriculas m JOIN grupos g ON g.id=m.grupo_id
+          WHERE m.estudiante_id=$1 AND m.estado='activa' AND g.activo=1
+          AND ($2::int IS NULL OR m.grupo_id=$2) AND ($3::int IS NULL OR m.id=$3)
+          AND ($4::int IS NULL OR g.revision_agenda=$4) LIMIT 1`,
+          estudianteId,payload.grupoId,payload.matriculaId,sesionId ? payload.revisionGrupo : payload.revision);
+      const destinatarioValido=!estudianteId || await resolverCorreoResponsable({id:estudianteId},conexion)===item.destinatario_correo;
+      if (!credencialValida || !sesionValida || !matriculaActiva || !destinatarioValido) {
+        await conexion.run(`UPDATE outbox_notificaciones SET estado='fallido',reintentos=$1,cuerpo='',
+          lease_id=NULL,lease_hasta=NULL,ultimo_error='EVENTO_NO_VIGENTE' WHERE id=$2 AND lease_id=$3`,MAX_INTENTOS,item.id,lease);
         fallidos++;
         continue;
       }
       await transporter.sendMail({
         messageId: '<gea-outbox-' + item.id + '@' + (process.env.SMTP_MESSAGE_DOMAIN ?? 'gea.local') + '>',
         from: process.env.SMTP_FROM || 'no-reply@gea.local',
-        to: item.destinatario_correo, subject: item.asunto, text: item.cuerpo
+        to: item.destinatario_correo, subject: item.asunto, text: item.protegido ? leerCuerpo(item.cuerpo,item.evento_tipo) : item.cuerpo
       });
     } catch {
       const intentos = item.reintentos + 1;
