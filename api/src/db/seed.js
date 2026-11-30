@@ -94,6 +94,9 @@ export async function ejecutarSeed(conexion = db) {
 
     await conexion.run("INSERT INTO salones (nombre) VALUES ('Salón 301 - Danza'), ('Salón 402 - Teatro') ON CONFLICT DO NOTHING");
     await conexion.run("INSERT INTO aceptaciones_privacidad (usuario_id,version) VALUES ($1,'v1.0-2026'),($2,'v1.0-2026') ON CONFLICT DO NOTHING", uAcudiente.id, uAdulto.id);
+    await conexion.run(`INSERT INTO autorizaciones_menor (estudiante_id,acudiente_id,version)
+      SELECT id,acudiente_id,'v1.0-2026' FROM estudiantes WHERE tipo_doc='TI' AND numero_doc='1088900100'
+      AND acudiente_id=$1 ON CONFLICT DO NOTHING`,acudiente.id);
     const periodo = await conexion.one('SELECT id FROM periodos WHERE nombre = $1', '2026-2');
     const progDanza = await conexion.one('SELECT id FROM programas WHERE codigo = $1', 'DANZA');
     const progTeatro = await conexion.one('SELECT id FROM programas WHERE codigo = $1', 'TEATRO');

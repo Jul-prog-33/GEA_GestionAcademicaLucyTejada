@@ -1,3 +1,4 @@
+import { bloquearOcupacion } from '../services/ocupacion.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -40,11 +41,21 @@ for (const [tabla, schema] of [['programas', programa], ['salones', salon]]) {
     const id = validar(idNumero, req.params.id);
     const d = validar(schema.partial(), req.body);
     const row = await db.transaction(async () => {
+      await bloquearOcupacion();
+      if (tabla === 'salones' && d.nombre) await db.all('SELECT id FROM grupos WHERE salon_id=$1 ORDER BY id FOR UPDATE',id);
+      const columna = tabla === 'programas' ? 'programa_id' : 'salon_id';
+      if (d.activo === 0 && await db.one(`SELECT 1 FROM grupos g JOIN periodos p ON p.id=g.periodo_id
+          WHERE g.${columna}=$1 AND g.activo=1 AND p.estado<>'closed' LIMIT 1`,id)) {
+        throw new AppError(409,'Desactive o reasigne los grupos antes de desactivar este recurso');
+      }
       const cambios = Object.keys(d);
       if (!cambios.length) throw new AppError(400, 'Envíe al menos un campo');
       const set = cambios.map((campo, i) => campo + ' = $' + (i + 2)).join(', ');
       const actualizado = await db.one(`UPDATE ${tabla} SET ${set} WHERE id = $1 RETURNING *`, id, ...cambios.map(c => d[c]));
       if (!actualizado) throw new AppError(404, 'Registro no encontrado');
+      if (tabla === 'salones' && d.nombre) {
+        await db.run('UPDATE grupos SET salon=$1 WHERE salon_id=$2',actualizado.nombre,id);
+      }
       await auditarGestion(req, 'OFERTA_ACTUALIZADA', tabla, id);
       return actualizado;
     });

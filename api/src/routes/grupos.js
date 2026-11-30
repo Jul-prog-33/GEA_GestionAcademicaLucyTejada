@@ -1,3 +1,4 @@
+import { bloquearOcupacion,validarAgenda } from '../services/ocupacion.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -74,20 +75,21 @@ router.get(['/:id/matriculas','/:id/estudiantes'], asynchronous(async (req, res)
 
 async function guardar(req, id, datos) {
   return db.transaction(async () => {
-    await db.run('SELECT pg_advisory_xact_lock(731040)');
+    await bloquearOcupacion();
     const referencia = id ? await db.one('SELECT periodo_id FROM grupos WHERE id = $1', id) : null;
     if (id && !referencia) throw new AppError(404, 'Grupo no encontrado');
     await db.one('SELECT id FROM periodos WHERE id = $1 FOR SHARE', referencia?.periodo_id ?? datos.periodo_id);
     const previo = id ? await db.one(seleccionar + ' WHERE g.id = $1 FOR UPDATE OF g', id) : null;
     if (id && !previo) throw new AppError(404, 'Grupo no encontrado');
     const d = { activo: 1, ...previo, ...datos };
+    if (!d.activo && previo?.ocupados) throw new AppError(409,'Retire las matrículas activas antes de desactivar el grupo');
     if (d.edad_minima > d.edad_maxima || d.cupos < (previo?.ocupados ?? 0)) {
       throw new AppError(409, 'Revise las edades y la capacidad disponible');
     }
     if (previo && (previo.periodo_id !== d.periodo_id || previo.programa_id !== d.programa_id)) {
       throw new AppError(409, 'El periodo y el programa de un grupo existente son fijos');
     }
-    const oferta = await db.one(`SELECT s.nombre AS salon, per.estado, s.activo = 1 AND p.activo = 1
+    const oferta = await db.one(`SELECT s.nombre AS salon, per.estado,per.fecha_inicio,per.fecha_fin, s.activo = 1 AND p.activo = 1
         AND u.activo = 1 AND u.rol = 'educador' AS habilitada
       FROM salones s, programas p, periodos per, usuarios u
       WHERE s.id = $1 AND p.id = $2 AND per.id = $3 AND u.id = $4
@@ -99,16 +101,8 @@ async function guardar(req, id, datos) {
     for (const [i, h] of orden.entries()) {
       const anterior = orden[i - 1];
       if (anterior?.dia === h.dia && anterior.fin > h.inicio) throw new AppError(409, 'Las franjas del grupo se superponen');
-      if (!d.activo) continue;
-      const conflicto = await db.one(`SELECT g.id FROM horarios_grupo h JOIN grupos g ON g.id = h.grupo_id
-        JOIN periodos p ON p.id = g.periodo_id JOIN periodos nuevo ON nuevo.id = $1
-        WHERE h.dia = $2 AND h.inicio < $3::time AND h.fin > $4::time AND p.estado <> 'closed'
-          AND p.fecha_inicio <= nuevo.fecha_fin AND p.fecha_fin >= nuevo.fecha_inicio
-          AND g.activo = 1 AND (g.salon_id = $5 OR g.educador_id = $6)
-          AND ($7::integer IS NULL OR g.id <> $7) LIMIT 1`,
-        d.periodo_id, h.dia, h.fin, h.inicio, d.salon_id, d.educador_id, id);
-      if (conflicto) throw new AppError(409, 'El salón o educador ya tiene un grupo en esa franja');
     }
+    await validarAgenda({ ...d,id },oferta,orden);
     const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
     const texto = orden.map(h => dias[h.dia - 1] + ' ' + h.inicio + '–' + h.fin).join(', ');
     const valores = [d.programa_id,d.periodo_id,d.educador_id,d.salon_id,d.codigo,oferta.salon,texto,

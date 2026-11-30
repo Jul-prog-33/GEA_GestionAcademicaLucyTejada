@@ -9,7 +9,7 @@ import { auditarGestion, estadoActivo, offset, paginacion } from '../services/ge
 import { correoValido, documento, domicilio, fechaIso, hoyBogota, idNumero, textoCorto, validar } from '../validators.js';
 import { calcularEdad } from '../services/ValidadorMatricula.js';
 import { hashPassword, generarClaveTemporal } from '../services/passwords.js';
-import { notificarCredencial } from '../services/credenciales.js';
+import { notificarCredencial,revocarCredenciales } from '../services/credenciales.js';
 import { encolarNotificacion } from '../services/notificaciones.js';
 
 const router = express.Router();
@@ -87,8 +87,8 @@ router.post('/acudientes', autenticar, admin, asynchronous(async (req, res) => {
   if (calcularEdad(d.fecha_nacimiento) < 18) throw new AppError(400, 'El acudiente debe ser mayor de edad');
   const registro = await db.transaction(async () => {
     const usuarioId = await cuentaAsistida(d, 'acudiente');
-    const row = await db.one(`INSERT INTO acudientes (usuario_id,tipo_doc,numero_doc,telefono,direccion,barrio_zona,ciudad_origen)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, usuarioId,d.tipo_doc,d.numero_doc,d.telefono,d.direccion,d.barrio_zona,d.ciudad_origen);
+    const row = await db.one(`INSERT INTO acudientes (usuario_id,tipo_doc,numero_doc,telefono,direccion,barrio_zona,ciudad_origen,activo)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,0) RETURNING *`, usuarioId,d.tipo_doc,d.numero_doc,d.telefono,d.direccion,d.barrio_zona,d.ciudad_origen);
     await auditarGestion(req, 'ACUDIENTE_CREADO', 'acudiente', row.id);
     return row;
   });
@@ -112,10 +112,10 @@ router.post('/estudiantes', autenticar, admin, asynchronous(async (req, res) => 
     if (d.acudiente_id) await exigirAcudiente(d.acudiente_id);
     const usuarioId = edad >= 18 ? await cuentaAsistida(d, 'estudiante') : null;
     const creado = await db.one(`INSERT INTO estudiantes (usuario_id,acudiente_id,nombres,apellidos,tipo_doc,numero_doc,
-      fecha_nacimiento,genero,telefono,direccion,barrio_zona,ciudad_origen)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      fecha_nacimiento,genero,telefono,direccion,barrio_zona,ciudad_origen,activo)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       usuarioId,d.acudiente_id,d.nombres,d.apellidos,d.tipo_doc,d.numero_doc,d.fecha_nacimiento,d.genero,
-      d.telefono,d.direccion,d.barrio_zona,d.ciudad_origen);
+      d.telefono,d.direccion,d.barrio_zona,d.ciudad_origen,usuarioId ? 0 : 1);
     await auditarGestion(req, 'ESTUDIANTE_CREADO', 'estudiante', creado.id);
     return creado;
   });
@@ -132,6 +132,12 @@ for (const [tabla, schema] of [
     const actualizado = await db.transaction(async () => {
       const previo = await db.one(`SELECT * FROM ${tabla} WHERE id = $1 FOR UPDATE`, id);
       if (!previo) throw new AppError(404, 'Registro no encontrado');
+      if (tabla === 'estudiantes' && d.activo === 0 && await db.one("SELECT 1 FROM matriculas WHERE estudiante_id=$1 AND estado='activa' LIMIT 1",id)) {
+        throw new AppError(409,'Retire las matrículas activas antes de desactivar al estudiante');
+      }
+      if (d.activo === 1 && previo.usuario_id && !await db.one('SELECT 1 FROM usuarios WHERE id=$1 AND verificado_en IS NOT NULL',previo.usuario_id)) {
+        throw new AppError(409,'La cuenta requiere verificar el correo antes de activarse');
+      }
       if (d.acudiente_id) {
         if (calcularEdad(previo.fecha_nacimiento) >= 18) throw new AppError(409, 'El estudiante ya es mayor de edad');
         await exigirAcudiente(d.acudiente_id);
@@ -144,6 +150,11 @@ for (const [tabla, schema] of [
       if (!campos.length) throw new AppError(400, 'Envíe al menos un campo');
       const set = campos.map((campo, i) => campo + ' = $' + (i + 2)).join(', ');
       const row = await db.one(`UPDATE ${tabla} SET ${set} WHERE id = $1 RETURNING *`, id, ...campos.map(c => d[c]));
+      if (row.usuario_id && (d.activo !== undefined || d.nombres || d.apellidos)) {
+        await db.run(`UPDATE usuarios SET activo=coalesce($2,activo),nombres=coalesce($3,nombres),apellidos=coalesce($4,apellidos)
+          WHERE id=$1`,row.usuario_id,d.activo,d.nombres,d.apellidos);
+        if (d.activo===0) await revocarCredenciales(row.usuario_id);
+      }
       await auditarGestion(req, 'PERSONA_ACTUALIZADA', tabla, id);
       return row;
     });

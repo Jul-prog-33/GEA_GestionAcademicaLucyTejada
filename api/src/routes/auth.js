@@ -215,11 +215,17 @@ for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'r
       const digest = huella(token);
       const credencial = await db.one('SELECT usuario_id FROM credenciales_un_uso WHERE huella = $1 AND proposito = $2 AND vence_en > now()', digest, proposito);
       if (!credencial) throw new AppError(400, 'Código inválido o expirado');
+      if (proposito === 'activacion') {
+        await db.one('SELECT id FROM estudiantes WHERE usuario_id=$1 FOR UPDATE',credencial.usuario_id);
+        await db.one('SELECT id FROM acudientes WHERE usuario_id=$1 FOR UPDATE',credencial.usuario_id);
+      }
       const user = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', credencial.usuario_id);
       const usada = await db.run('DELETE FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now()', digest);
       if (!usada.rowCount || (!user.activo && user.verificado_en)) throw new AppError(400, 'Código inválido o expirado');
       if (proposito === 'activacion') {
         await db.run('UPDATE usuarios SET activo = 1, verificado_en = now() WHERE id = $1', user.id);
+        await db.run('UPDATE estudiantes SET activo=1 WHERE usuario_id=$1',user.id);
+        await db.run('UPDATE acudientes SET activo=1 WHERE usuario_id=$1',user.id);
       } else {
         await db.run('UPDATE usuarios SET password_hash = $1, debe_cambiar_clave = 0 WHERE id = $2', hash, user.id);
         await revocarCredenciales(user.id);

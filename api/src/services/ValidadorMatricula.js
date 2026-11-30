@@ -25,6 +25,13 @@ export class ValidadorMatricula {
         WHERE usuario_id = $1 AND version = $2`, responsableId, politica.version)) {
       throw new AppError(409, 'El responsable debe aceptar la política de privacidad vigente');
     }
+    if (calcularEdad(estudiante.fecha_nacimiento) < 18 && !await db.one(`SELECT 1 FROM autorizaciones_menor
+      WHERE estudiante_id=$1 AND acudiente_id=$2 AND version=$3`, estudiante.id,estudiante.acudiente_id,politica.version)) {
+      throw new AppError(409,'El acudiente debe autorizar el tratamiento de datos del menor');
+    }
+    if (await db.one('SELECT 1 FROM historico_academico WHERE estudiante_id=$1 AND grupo_id=$2 LIMIT 1',estudiante.id,grupo.id)) {
+      throw new AppError(409,'Ya existe un registro histórico para esta actividad');
+    }
     const previa = await db.one(`SELECT estado FROM matriculas WHERE estudiante_id = $1 AND periodo_id = $2
       AND estado IN ('activa', 'perdida_cupo') ORDER BY (estado = 'activa') DESC LIMIT 1`,
       estudiante.id, periodo.id);

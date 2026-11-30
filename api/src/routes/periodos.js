@@ -1,3 +1,4 @@
+import { bloquearOcupacion,validarAgenda } from '../services/ocupacion.js';
 import express from 'express';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
@@ -63,13 +64,21 @@ for (const [ruta, previo, estado, vigente] of [['activar', 'planned', 'active', 
   router.post('/:id/' + ruta, admin, asynchronous(async (req, res) => {
     const id = validar(idNumero, req.params.id);
     const periodo = await db.transaction(async () => {
+      await bloquearOcupacion();
       const result = await db.one('UPDATE periodos SET estado = $1, vigente = $2 WHERE id = $3 AND estado = $4 RETURNING *',
         estado, vigente, id, previo);
       if (!result) throw new AppError(409, 'Transición de periodo inválida');
       if (!vigente) {
         const finalizadas = await db.run("UPDATE matriculas SET estado = 'finalizada', actualizado_en = now() WHERE periodo_id = $1 AND estado = 'activa'", id);
         await auditarGestion(req, 'PERIODO_CERRADO', 'periodo', id, { finalizadas: finalizadas.rowCount });
-      } else await auditarGestion(req, 'PERIODO_ACTIVADO', 'periodo', id);
+      } else {
+        const grupos = await db.all('SELECT * FROM grupos WHERE periodo_id=$1 AND activo=1 ORDER BY id',id);
+        for (const g of grupos) {
+          const horarios=await db.all('SELECT dia,inicio,fin FROM horarios_grupo WHERE grupo_id=$1',g.id);
+          await validarAgenda(g,result,horarios);
+        }
+        await auditarGestion(req,'PERIODO_ACTIVADO','periodo',id);
+      }
       return result;
     });
     res.json(periodo);
