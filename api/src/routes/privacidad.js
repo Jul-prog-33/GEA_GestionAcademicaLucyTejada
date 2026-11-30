@@ -1,3 +1,4 @@
+import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
 import { textoCorto, validar } from '../validators.js';
 import { AppError } from '../errors.js';
@@ -13,21 +14,21 @@ const router = express.Router();
 router.get('/vigente', asynchronous(async (_req, res) => {
   const politica = await db.one('SELECT id, version, titulo, contenido_html, creado_en FROM politicas_privacidad WHERE vigente = 1 ORDER BY id DESC LIMIT 1');
   if (!politica) return res.status(404).json({ error: 'No hay política de privacidad vigente' });
-  res.json(politica);
+  res.json({ ...politica, contenido_html: sanitizeHtml(politica.contenido_html) });
 }));
 
 router.post('/', autenticar, autorizarRoles(ROLES.TI), asynchronous(async (req, res) => {
-  const { version, titulo, contenidoHtml } = req.body || {};
-  if (!version || !titulo || !contenidoHtml) {
-    return res.status(400).json({ error: 'version, titulo y contenidoHtml son obligatorios' });
-  }
+  const { version, titulo, contenidoHtml } = validar(z.object({ version: textoCorto, titulo: textoCorto,
+    contenidoHtml: z.string().trim().min(1).max(50000) }), req.body);
+  const contenido = sanitizeHtml(contenidoHtml);
+  if (!contenido.trim()) throw new AppError(400, 'El contenido de la política es obligatorio');
 
   const tx = async () => db.transaction(async () => {
     await db.run('UPDATE politicas_privacidad SET vigente = 0 WHERE vigente = 1');
     const info = await db.one(`
       INSERT INTO politicas_privacidad (version, titulo, contenido_html, vigente)
       VALUES ($1, $2, $3, 1)
-     RETURNING id`, version.trim(), titulo.trim(), contenidoHtml);
+     RETURNING id`, version, titulo, contenido);
     await registrarAuditoria({
       usuarioId: req.user.id,
       rol: req.user.rol,

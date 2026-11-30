@@ -45,7 +45,7 @@ export default function Programas() {
       <Cargando cargando={lista.cargando} error={lista.error}>
         <Tabla
           titulo="Programas"
-          filas={lista.datos?.programas ?? []}
+          filas={lista.datos ?? []}
           columnas={[
             { titulo: 'Programa', render: (p) => p.nombre },
             { titulo: 'Descripción', render: (p) => p.descripcion ?? '—' },

@@ -1,3 +1,4 @@
+import { rutaInicio } from '../menu.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
@@ -23,8 +24,7 @@ export default function CambiarClave() {
         body: { claveActual, claveNueva }
       });
       iniciarSesion(sesion);
-      const esGestion = usuario && ['administrativo', 'direccion', 'ti'].includes(usuario.rol);
-      navigate(esGestion ? '/dashboard' : '/mi-academico');
+      navigate(rutaInicio(usuario?.rol));
     } catch (err) {
       setError(err.message);
     }

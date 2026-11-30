@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react';
-import { setToken } from '../api/client.js';
+import { apiFetch, getToken, setToken } from '../api/client.js';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(() => {
@@ -25,12 +25,16 @@ export function AuthProvider({ children }) {
     setDebeCambiarClave(false);
   }
 
-  function cerrarSesion() {
-    setToken(null);
-    sessionStorage.removeItem('gea_usuario');
-    sessionStorage.removeItem('gea_cambiar_clave');
-    setUsuario(null);
-    setDebeCambiarClave(false);
+  async function cerrarSesion() {
+    try {
+      if (getToken()) await apiFetch('/auth/logout', { method: 'POST' });
+    } finally {
+      setToken(null);
+      sessionStorage.removeItem('gea_usuario');
+      sessionStorage.removeItem('gea_cambiar_clave');
+      setUsuario(null);
+      setDebeCambiarClave(false);
+    }
   }
 
   return (

@@ -12,24 +12,25 @@
     "migrate": "node-pg-migrate up"
   },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
-    "csv-parse": "^5.6.0",
+    "csv-parse": "^7.0.3",
     "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "node-pg-migrate": "^9.0.0",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.1",
     "pdfkit": "^0.16.0",
     "pg": "^8.23.1",
+    "sanitize-html": "^2.18.2",
     "yauzl": "^3.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "supertest": "^7.0.0",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "24.x"

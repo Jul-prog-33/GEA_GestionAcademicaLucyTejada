@@ -2,13 +2,17 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { menuPorRol, ETIQUETA_ROL } from '../menu.js';
 
-export default function Layout() {
-  const { usuario, logout } = useAuth();
+export default function Layout({ children }) {
+  const { usuario, cerrarSesion } = useAuth();
   const navegar = useNavigate();
-  const opciones = menuPorRol[usuario.rol] ?? [];
+  const opciones = menuPorRol(usuario.rol);
 
-  const salir = () => {
-    logout();
+  const salir = async () => {
+    try {
+      await cerrarSesion();
+    } catch {
+      // The local session has already been cleared.
+    }
     navegar('/login');
   };
 
@@ -21,9 +25,9 @@ export default function Layout() {
           <nav id="navegacion" aria-label="Principal" className="nav">
             <ul>
               {opciones.map((o) => (
-                <li key={o.ruta}>
-                  <NavLink to={o.ruta} end={o.ruta === '/'}>
-                    {o.etiqueta}
+                <li key={o.path}>
+                  <NavLink to={o.path} end={o.path === '/'}>
+                    {o.label}
                   </NavLink>
                 </li>
               ))}
@@ -39,7 +43,7 @@ export default function Layout() {
         </div>
       </header>
       <main id="contenido" tabIndex={-1} className="contenido">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
       <footer className="pie">
         <NavLink to="/privacidad">Aviso de privacidad y términos de uso</NavLink>

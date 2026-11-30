@@ -14,37 +14,39 @@ import MiAcademico from './pages/MiAcademico.jsx';
 import HojaDeVida from './pages/HojaDeVida.jsx';
 import Reportes from './pages/Reportes.jsx';
 import Migracion from './pages/Migracion.jsx';
+import RequireRole from './auth/RequireRole.jsx';
+import { rutaInicio } from './menu.js';
+import Registro from './pages/Registro.jsx';
+import Programas from './pages/Programas.jsx';
+import Perfil from './pages/Perfil.jsx';
+import MisGrupos from './pages/MisGrupos.jsx';
 import './styles.css';
 
 function RutaProtegida({ roles, children }) {
-  const { usuario, debeCambiarClave } = useAuth();
-  if (!usuario) return <Navigate to="/login" replace />;
-  if (debeCambiarClave) return <Navigate to="/cambiar-clave" replace />;
-  if (roles && !roles.includes(usuario.rol)) {
-    return <main className="container"><h1>Acceso denegado (403)</h1><p>No cuenta con permisos para esta sección.</p></main>;
-  }
-  return <Layout>{children}</Layout>;
+  return <RequireRole roles={roles}><Layout>{children}</Layout></RequireRole>;
 }
 
 function AppRoutes() {
   const { usuario } = useAuth();
-  const inicio = usuario && ['administrativo', 'direccion', 'ti'].includes(usuario.rol)
-    ? '/dashboard'
-    : '/mi-academico';
+  const inicio = rutaInicio(usuario?.rol);
 
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/registro" element={<Registro />} />
+      <Route path="/perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
+      <Route path="/programas" element={<RutaProtegida roles={['administrativo']}><Programas /></RutaProtegida>} />
+      <Route path="/grupos" element={<RutaProtegida roles={['educador', 'administrativo']}><MisGrupos /></RutaProtegida>} />
       <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/cambiar-clave" element={<CambiarClave />} />
 
-      <Route path="/dashboard" element={<RutaProtegida roles={['administrativo', 'direccion', 'ti']}><Dashboard /></RutaProtegida>} />
+      <Route path="/dashboard" element={<RutaProtegida roles={['administrativo', 'direccion']}><Dashboard /></RutaProtegida>} />
       <Route path="/matriculas" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><Matriculas /></RutaProtegida>} />
-      <Route path="/periodos" element={<RutaProtegida roles={['administrativo', 'ti']}><Periodos /></RutaProtegida>} />
+      <Route path="/periodos" element={<RutaProtegida roles={['administrativo']}><Periodos /></RutaProtegida>} />
       <Route path="/grupos/:grupoId" element={<RutaProtegida roles={['educador', 'administrativo']}><GrupoDetalle /></RutaProtegida>} />
-      <Route path="/mi-academico" element={<RutaProtegida roles={['estudiante', 'acudiente', 'educador', 'administrativo', 'ti', 'direccion']}><MiAcademico /></RutaProtegida>} />
-      <Route path="/hoja-vida/:estudianteId" element={<RutaProtegida roles={['estudiante', 'acudiente', 'educador', 'administrativo', 'ti', 'direccion']}><HojaDeVida /></RutaProtegida>} />
-      <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion', 'ti']}><Reportes /></RutaProtegida>} />
+      <Route path="/mi-academico" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><MiAcademico /></RutaProtegida>} />
+      <Route path="/hoja-vida/:estudianteId" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><HojaDeVida /></RutaProtegida>} />
+      <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion']}><Reportes /></RutaProtegida>} />
       <Route path="/migracion" element={<RutaProtegida roles={['ti', 'administrativo']}><Migracion /></RutaProtegida>} />
 
       <Route path="*" element={<Navigate to={usuario ? inicio : '/login'} replace />} />

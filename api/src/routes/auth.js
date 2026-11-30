@@ -1,4 +1,5 @@
 import express from 'express';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { asynchronous } from '../middleware/asynchronous.js';
 import { autenticar } from '../middleware/auth.js';
@@ -31,12 +32,36 @@ function auditoria(req, accion, user, resultado = 'EXITO') {
   });
 }
 
+async function desafioMfa(req, usuario) {
+  const pendiente = !usuario.mfa_habilitado;
+  const secreto = pendiente ? generarSecretoMFA(32) : null;
+  const mfaToken = await crearCredencial(usuario.id, 'mfa', 5,
+    pendiente ? protegerMfa(req.app.locals.jwtSecret, secreto) : null);
+  const etiqueta = encodeURIComponent('GEA:' + usuario.correo);
+  return pendiente
+    ? { mfaRequerido: true, mfaToken, configuracionMfa: 'otpauth://totp/' + etiqueta + '?secret=' + secreto + '&issuer=GEA' }
+    : { mfaRequerido: true, mfaToken };
+}
+
+async function codigosMfa(usuarioId) {
+  await db.run('DELETE FROM mfa_recuperacion WHERE usuario_id = $1', usuarioId);
+  const codes = Array.from({ length: 8 }, () => randomBytes(12).toString('base64url'));
+  await db.run('INSERT INTO mfa_recuperacion (huella,usuario_id) SELECT unnest($1::text[]),$2',
+    codes.map(huella), usuarioId);
+  return codes;
+}
+
 router.use(asynchronous(async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (req.method !== 'POST') return next();
   const correo = typeof req.body?.correo === 'string' ? req.body.correo.slice(0, 254).trim().toLowerCase() : '';
-  const claves = [huella('ip:' + req.path + ':' + req.ip)];
-  if (correo) claves.push(huella('correo:' + req.path + ':' + correo));
+  const ruta = req.path.toLowerCase().replace(/\/+$/, '');
+  const claves = [huella('ip:' + ruta + ':' + req.ip)];
+  if (correo) claves.push(huella('correo:' + ruta + ':' + correo));
+  const credencial = req.body?.mfaToken ?? req.body?.token;
+  if (typeof credencial === 'string' && tokenSchema.safeParse(credencial).success) {
+    claves.push(huella('credencial:' + ruta + ':' + credencial));
+  }
   for (const [index, clave] of claves.entries()) {
     const { total } = await db.one(`
       INSERT INTO intentos_auth VALUES ($1, now(), 1)
@@ -72,14 +97,7 @@ router.post('/login', asynchronous(async (req, res) => {
       throw new AppError(401, 'Credenciales inválidas');
     }
     if (ROLES_MFA_OBLIGATORIO.has(actual.rol) || actual.mfa_habilitado) {
-      const pendiente = !actual.mfa_habilitado;
-      const secreto = pendiente ? generarSecretoMFA(32) : null;
-      const mfaToken = await crearCredencial(actual.id, 'mfa', 5,
-        pendiente ? protegerMfa(req.app.locals.jwtSecret, secreto) : null);
-      const etiqueta = encodeURIComponent('GEA:' + actual.correo);
-      return pendiente
-        ? { mfaRequerido: true, mfaToken, configuracionMfa: 'otpauth://totp/' + etiqueta + '?secret=' + secreto + '&issuer=GEA' }
-        : { mfaRequerido: true, mfaToken };
+      return desafioMfa(req, actual);
     }
     await auditoria(req, 'LOGIN_EXITOSO', actual);
     return emitirSesion(actual, req.app.locals.jwtSecret, false);
@@ -101,18 +119,46 @@ router.post('/mfa/verificar', asynchronous(async (req, res) => {
     const secreto = leerMfa(req.app.locals.jwtSecret, cifrado);
     const paso = Math.floor(Date.now() / 30000);
     const usado = [paso - 1, paso, paso + 1].find(t =>
-      t > Number(user.ultimo_totp ?? -1) && generarCodigoTOTP(secreto, t * 30000) === codigo);
+      t > Number(user.ultimo_totp ?? -1) && timingSafeEqual(Buffer.from(generarCodigoTOTP(secreto, t * 30000)), Buffer.from(codigo)));
     if (usado === undefined) return null;
     await db.run("DELETE FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = 'mfa'", user.id);
     await db.run('UPDATE usuarios SET mfa_habilitado = 1, mfa_secreto = $1, ultimo_totp = $2 WHERE id = $3', cifrado, usado, user.id);
     await auditoria(req, 'LOGIN_MFA_EXITOSO', user);
-    return emitirSesion(user, req.app.locals.jwtSecret, true);
+    const sesion = await emitirSesion(user, req.app.locals.jwtSecret, true);
+    if (!user.mfa_habilitado) sesion.codigosRecuperacion = await codigosMfa(user.id);
+    return sesion;
   });
   if (!sesion) {
     await auditoria(req, 'MFA_FALLIDO', null, 'DENEGADO');
     return res.status(401).json({ error: 'Código MFA inválido o expirado' });
   }
   return res.json(sesion);
+}));
+
+router.post('/mfa/recuperar', asynchronous(async (req, res) => {
+  const { mfaToken, codigo } = validar(z.object({ mfaToken: tokenSchema,
+    codigo: z.string().regex(/^[A-Za-z0-9_-]{16}$/) }), req.body);
+  const desafio = await db.transaction(async () => {
+    const digest = huella(mfaToken);
+    const referencia = await db.one("SELECT usuario_id FROM credenciales_un_uso WHERE huella = $1 AND proposito = 'mfa' AND vence_en > now()", digest);
+    if (!referencia) return null;
+    const user = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', referencia.usuario_id);
+    const acceso = await db.one("SELECT huella FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now() FOR UPDATE", digest);
+    if (!acceso || !user?.activo || !user.verificado_en || !user.mfa_habilitado) return null;
+    const usada = await db.run('DELETE FROM mfa_recuperacion WHERE huella = $1 AND usuario_id = $2',
+      huella(codigo), user.id);
+    if (!usada.rowCount) return null;
+    await db.run('DELETE FROM mfa_recuperacion WHERE usuario_id = $1', user.id);
+    await db.run('UPDATE usuarios SET mfa_habilitado = 0, mfa_secreto = NULL, ultimo_totp = NULL WHERE id = $1', user.id);
+    await revocarCredenciales(user.id);
+    await auditoria(req, 'MFA_RECUPERADO', user);
+    return desafioMfa(req, { ...user, mfa_habilitado: 0 });
+  });
+  if (!desafio) {
+    await auditoria(req, 'MFA_RECUPERACION_DENEGADA', null, 'DENEGADO');
+    return res.status(401).json({ error: 'Código de recuperación inválido o expirado' });
+  }
+  return res.json(desafio);
 }));
 
 router.post('/registro', asynchronous(async (req, res) => {

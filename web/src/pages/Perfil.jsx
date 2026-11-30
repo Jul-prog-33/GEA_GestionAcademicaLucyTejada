@@ -1,82 +1,67 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client.js';
-import { useAuth } from '../auth/AuthContext.jsx';
+import { apiFetch } from '../api/client.js';
 import { useCarga } from '../hooks.js';
 import { ETIQUETA_ROL } from '../menu.js';
 import { Aviso, Campo, Cargando } from '../components/ui.jsx';
 
+const campos = [
+  ['nombres', 'Nombres'], ['apellidos', 'Apellidos'], ['telefono', 'Teléfono'],
+  ['direccion', 'Dirección'], ['barrio_zona', 'Barrio o zona'], ['ciudad_origen', 'Ciudad de origen']
+];
+
 export default function Perfil() {
-  const { refrescar } = useAuth();
-  const perfil = useCarga(() => api('/perfil'), []);
-  const esEstudiante = perfil.datos?.perfil.rol === 'estudiante';
-  // Los datos propios del estudiante vienen de /mi/perfil (la ruta de administración no está permitida para él).
-  const academico = useCarga(() => (esEstudiante ? api('/mi/perfil') : Promise.resolve(null)), [esEstudiante]);
-  const [datos, setDatos] = useState({ nombre: '', telefono: '', direccion: '', barrio: '', ciudadOrigen: '' });
+  const perfil = useCarga(() => apiFetch('/usuarios/perfil'), []);
+  const p = perfil.datos;
+  const tieneContacto = ['estudiante','acudiente'].includes(p?.rol);
+  const contacto = useCarga(() => tieneContacto ? apiFetch('/mi/perfil') : Promise.resolve(null), [tieneContacto]);
+  const [datos, setDatos] = useState({});
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
 
   useEffect(() => {
-    if (perfil.datos) setDatos((d) => ({ ...d, nombre: perfil.datos.perfil.nombre, telefono: perfil.datos.perfil.telefono ?? '' }));
-  }, [perfil.datos]);
+    if (p) setDatos(d => ({ ...d, nombres: p.nombres, apellidos: p.apellidos }));
+  }, [p]);
   useEffect(() => {
-    const e = academico.datos?.estudiante;
-    if (e) setDatos((d) => ({ ...d, direccion: e.direccion ?? '', barrio: e.barrio ?? '', ciudadOrigen: e.ciudadOrigen ?? '' }));
-  }, [academico.datos]);
+    if (contacto.datos) setDatos(d => ({ ...d, ...contacto.datos }));
+  }, [contacto.datos]);
 
-  const cambiar = (c) => (e) => setDatos({ ...datos, [c]: e.target.value });
-  const datosCargados = Boolean(academico.datos?.estudiante);
-
-  async function guardar(e) {
-    e.preventDefault();
+  async function guardar(event) {
+    event.preventDefault();
     setError(null);
     setGuardado(false);
     try {
-      await api('/perfil', { method: 'PATCH', body: { nombre: datos.nombre, telefono: datos.telefono } });
-      if (esEstudiante) {
-        // Solo se envían los datos del estudiante si se cargaron: nunca se sobrescriben con vacíos.
-        const cuerpo = datosCargados
-          ? { telefono: datos.telefono, direccion: datos.direccion, barrio: datos.barrio, ciudadOrigen: datos.ciudadOrigen }
-          : { telefono: datos.telefono };
-        await api('/mi/perfil', { method: 'PATCH', body: cuerpo });
-      }
-      await refrescar();
+      const { nombres, apellidos, ...domicilio } = datos;
+      await apiFetch('/usuarios/perfil', { method: 'PATCH', body: { nombres, apellidos } });
+      if (contacto.datos) await apiFetch('/mi/perfil', { method: 'PATCH', body: domicilio });
       setGuardado(true);
     } catch (err) {
       setError(err.message);
     }
   }
 
-  const p = perfil.datos?.perfil;
   return (
     <>
       <h1>Mi perfil</h1>
       <Cargando cargando={perfil.cargando} error={perfil.error}>
-        {p && (
-          <form className="tarjeta" onSubmit={guardar} noValidate>
-            <p className="ayuda">{p.correo} · {ETIQUETA_ROL[p.rol]}</p>
-            {error && <Aviso tipo="error">{error}</Aviso>}
-            {guardado && <Aviso tipo="exito">Perfil actualizado.</Aviso>}
-            {esEstudiante && academico.error && (
-              <Aviso tipo="info">No se pudieron cargar tu dirección, barrio y ciudad; solo se actualizarán tu nombre y teléfono.</Aviso>
-            )}
-            <div className="rejilla">
-              <Campo id="pf-nombre" etiqueta="Nombre"><input id="pf-nombre" required value={datos.nombre} onChange={cambiar('nombre')} /></Campo>
-              <Campo id="pf-tel" etiqueta="Teléfono"><input id="pf-tel" value={datos.telefono} onChange={cambiar('telefono')} /></Campo>
-              {esEstudiante && datosCargados && (
-                <>
-                  <Campo id="pf-dir" etiqueta="Dirección"><input id="pf-dir" value={datos.direccion} onChange={cambiar('direccion')} /></Campo>
-                  <Campo id="pf-barrio" etiqueta="Barrio"><input id="pf-barrio" value={datos.barrio} onChange={cambiar('barrio')} /></Campo>
-                  <Campo id="pf-ciudad" etiqueta="Ciudad de origen"><input id="pf-ciudad" value={datos.ciudadOrigen} onChange={cambiar('ciudadOrigen')} /></Campo>
-                </>
-              )}
-            </div>
-            <p>
-              <button className="boton" type="submit">Guardar cambios</button>{' '}
-              <Link className="boton boton-secundario" to="/cambiar-clave">Cambiar contraseña</Link>
-            </p>
-          </form>
-        )}
+        {p && <form className="tarjeta" onSubmit={guardar}>
+          <p className="ayuda">{p.correo} · {ETIQUETA_ROL[p.rol]}</p>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          {guardado && <Aviso tipo="exito">Perfil actualizado.</Aviso>}
+          {tieneContacto && contacto.error && <Aviso tipo="info">No se pudieron cargar los datos de contacto.</Aviso>}
+          <div className="rejilla">
+            {campos.slice(0, contacto.datos ? undefined : 2).map(([campo, label]) => (
+              <Campo key={campo} id={'pf-' + campo} etiqueta={label}>
+                <input id={'pf-' + campo} required value={datos[campo] ?? ''}
+                  onChange={e => setDatos(d => ({ ...d, [campo]: e.target.value }))} />
+              </Campo>
+            ))}
+          </div>
+          <p>
+            <button className="boton" type="submit">Guardar cambios</button>{' '}
+            <Link className="boton boton-secundario" to="/cambiar-clave">Cambiar contraseña</Link>
+          </p>
+        </form>}
       </Cargando>
     </>
   );

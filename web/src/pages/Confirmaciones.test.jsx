@@ -15,7 +15,7 @@ describe('acciones destructivas piden confirmación', () => {
   it('si la persona cancela, no se desactiva el programa', async () => {
     const u = userEvent.setup();
     vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { llamadas } = simularFetch({ 'GET /api/programas': { programas: [programa] } });
+    const { llamadas } = simularFetch({ 'GET /api/programas': [programa] });
     render(<Programas />);
     await u.click(await screen.findByRole('button', { name: 'Desactivar' }));
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Danza'));
@@ -26,8 +26,8 @@ describe('acciones destructivas piden confirmación', () => {
     const u = userEvent.setup();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { llamadas } = simularFetch({
-      'GET /api/programas': { programas: [programa] },
-      'PATCH /api/programas/5': { programa: { ...programa, activo: false } },
+      'GET /api/programas': [programa],
+      'PATCH /api/programas/5': { ...programa, activo: false },
     });
     render(<Programas />);
     await u.click(await screen.findByRole('button', { name: 'Desactivar' }));
@@ -39,7 +39,7 @@ describe('acciones destructivas piden confirmación', () => {
     const u = userEvent.setup();
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { llamadas } = simularFetch({
-      'GET /api/programas': { programas: [{ ...programa, activo: false }] },
+      'GET /api/programas': [{ ...programa, activo: false }],
       'PATCH /api/programas/5': { programa },
     });
     render(<Programas />);

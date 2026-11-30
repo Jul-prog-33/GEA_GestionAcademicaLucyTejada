@@ -23,7 +23,7 @@ export const fechaHora = z
   }, 'Fecha u hora inexistente');
 
 /** Identificador numérico positivo (para parámetros y filtros). */
-export const idNumero = z.coerce.number().int().positive();
+export const idNumero = z.coerce.number().int().positive().max(2147483647);
 
 const dos = (n) => String(n).padStart(2, '0');
 

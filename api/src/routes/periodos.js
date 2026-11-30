@@ -43,7 +43,10 @@ router.patch('/:id', admin, asynchronous(async (req, res) => {
     const previo = await db.one('SELECT * FROM periodos WHERE id = $1 FOR UPDATE', id);
     if (!previo) throw new AppError(404, 'Periodo no encontrado');
     if (previo.estado === 'closed') throw new AppError(409, 'El periodo está cerrado');
-    if (previo.estado === 'active' && (d.fechaInicio || d.fechaFin)) throw new AppError(409, 'Las fechas académicas del periodo activo son fijas');
+    if ((d.fechaInicio || d.fechaFin) && (previo.estado === 'active'
+        || await db.one('SELECT id FROM grupos WHERE periodo_id = $1 LIMIT 1', id))) {
+      throw new AppError(409, 'Las fechas académicas son fijas para un periodo activo o con grupos');
+    }
     const actualizado = await db.one(`UPDATE periodos SET nombre = COALESCE($1, nombre),
       fecha_inicio = COALESCE($2, fecha_inicio), fecha_fin = COALESCE($3, fecha_fin),
       matricula_inicio = COALESCE($4, matricula_inicio), matricula_fin = COALESCE($5, matricula_fin),

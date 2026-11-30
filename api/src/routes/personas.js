@@ -96,7 +96,8 @@ router.post('/acudientes', autenticar, admin, asynchronous(async (req, res) => {
 }));
 
 async function exigirAcudiente(id) {
-  if (!await db.one('SELECT id FROM acudientes WHERE id = $1 AND activo = 1 FOR SHARE', id)) {
+  if (!await db.one(`SELECT a.id FROM acudientes a JOIN usuarios u ON u.id = a.usuario_id
+    WHERE a.id = $1 AND a.activo = 1 AND u.activo = 1 AND u.verificado_en IS NOT NULL FOR SHARE OF a,u`, id)) {
     throw new AppError(409, 'Seleccione un acudiente responsable activo');
   }
 }

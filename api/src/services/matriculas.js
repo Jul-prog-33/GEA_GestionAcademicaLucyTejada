@@ -29,9 +29,9 @@ export class MatriculaService {
       if (!estudiante) throw new AppError(404, 'Estudiante no encontrado');
 
       const grupo = await this.db.one(`
-        SELECT g.*, p.nombre AS programa_nombre, p.activo AS programa_activo, s.activo AS salon_activo
-        FROM grupos g JOIN programas p ON p.id = g.programa_id JOIN salones s ON s.id = g.salon_id
-        WHERE g.id = $1 FOR UPDATE OF g FOR SHARE OF p, s
+        SELECT g.*, p.nombre AS programa_nombre, p.activo AS programa_activo, s.activo AS salon_activo, u.activo AS educador_activo
+        FROM grupos g JOIN programas p ON p.id = g.programa_id JOIN salones s ON s.id = g.salon_id JOIN usuarios u ON u.id = g.educador_id
+        WHERE g.id = $1 FOR UPDATE OF g FOR SHARE OF p, s, u
       `, grupoId);
       if (!grupo) throw new AppError(404, 'Grupo no encontrado');
 

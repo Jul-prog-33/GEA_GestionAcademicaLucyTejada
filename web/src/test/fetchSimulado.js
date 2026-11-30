@@ -14,11 +14,11 @@ export function simularFetch(rutas) {
       llamadas.push({ metodo, url, cuerpo });
       const entrada = rutas[`${metodo} ${url}`];
       if (entrada === undefined) {
-        return new Response(JSON.stringify({ error: { message: `sin simulación para ${metodo} ${url}` } }), { status: 404 });
+        return new Response(JSON.stringify({ error: { message: `sin simulación para ${metodo} ${url}` } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
       }
       const r = typeof entrada === 'function' ? entrada(cuerpo) : entrada;
       const status = r?.status ?? 200;
-      return new Response(JSON.stringify(r?.status ? r.cuerpo : r), { status });
+      return new Response(JSON.stringify(r?.status ? r.cuerpo : r), { status, headers: { 'Content-Type': 'application/json' } });
     }),
   );
   return { llamadas };

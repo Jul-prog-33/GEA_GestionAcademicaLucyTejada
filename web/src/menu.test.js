@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { menuPorRol, ETIQUETA_ROL } from './menu.js';
+import { menuPorRol, ETIQUETA_ROL, rutaInicio } from './menu.js';
 
-const ROLES = ['admin', 'administrativo', 'educador', 'estudiante', 'solicitante_escenario', 'resp_escenarios', 'solicitante_mantenimiento', 'resp_mantenimiento'];
-
-describe('menuPorRol', () => {
-  it('define un menú con Inicio y una etiqueta legible para cada uno de los 8 roles', () => {
-    for (const rol of ROLES) {
-      expect(menuPorRol[rol], rol).toBeDefined();
-      expect(menuPorRol[rol][0]).toEqual({ ruta: '/', etiqueta: 'Inicio' });
-      expect(ETIQUETA_ROL[rol], rol).toBeTruthy();
+describe('Menús académicos', () => {
+  it('ofrece a los seis roles una ruta de inicio que pueden usar', () => {
+    expect(Object.keys(ETIQUETA_ROL)).toEqual(['estudiante','acudiente','educador','administrativo','ti','direccion']);
+    for (const rol of Object.keys(ETIQUETA_ROL)) {
+      expect(menuPorRol(rol).map(item => item.path)).toContain(rutaInicio(rol));
     }
+  });
+  it('reserva los indicadores para Dirección y para Administración', () => {
+    expect(menuPorRol('ti').map(item => item.path)).not.toContain('/dashboard');
+    expect(menuPorRol('direccion').map(item => item.path)).toContain('/dashboard');
+    expect(menuPorRol('educador').map(item => item.path)).toContain('/grupos');
   });
 });

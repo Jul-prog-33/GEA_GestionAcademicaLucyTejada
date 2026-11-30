@@ -1,3 +1,7 @@
+import { z } from 'zod';
+import { AppError } from '../errors.js';
+import { domicilio, validar } from '../validators.js';
+import { auditarGestion } from '../services/gestion.js';
 import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
 import { db } from '../db/index.js';
@@ -7,6 +11,31 @@ import { ROLES } from '../roles.js';
 const router = express.Router();
 
 const consultarHistorial = autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, ROLES.ADMINISTRATIVO);
+
+const miPerfil = autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE);
+const perfilTabla = req => req.user.rol === ROLES.ESTUDIANTE ? 'estudiantes' : 'acudientes';
+
+router.get('/perfil', autenticar, miPerfil, asynchronous(async (req, res) => {
+  const row = await db.one(`SELECT telefono,direccion,barrio_zona,ciudad_origen
+    FROM ${perfilTabla(req)} WHERE usuario_id = $1`, req.user.id);
+  if (!row) throw new AppError(404, 'Perfil académico no encontrado');
+  res.json(row);
+}));
+
+router.patch('/perfil', autenticar, miPerfil, asynchronous(async (req, res) => {
+  const d = validar(domicilio.partial(), req.body);
+  const row = await db.transaction(async () => {
+    const tabla = perfilTabla(req);
+    const result = await db.one(`UPDATE ${tabla} SET telefono = COALESCE($1,telefono), direccion = COALESCE($2,direccion),
+      barrio_zona = COALESCE($3,barrio_zona), ciudad_origen = COALESCE($4,ciudad_origen)
+      WHERE usuario_id = $5 RETURNING id,telefono,direccion,barrio_zona,ciudad_origen`,
+      d.telefono,d.direccion,d.barrio_zona,d.ciudad_origen,req.user.id);
+    if (!result) throw new AppError(404, 'Perfil académico no encontrado');
+    await auditarGestion(req, 'CONTACTO_ACTUALIZADO', tabla, result.id);
+    return result;
+  });
+  res.json(row);
+}));
 
 router.get('/estudiantes', autenticar, consultarHistorial, asynchronous(async (req, res) => {
   if (req.user.rol === ROLES.ESTUDIANTE) {
@@ -22,7 +51,7 @@ router.get('/estudiantes', autenticar, consultarHistorial, asynchronous(async (r
   return res.json(await db.all('SELECT * FROM estudiantes ORDER BY id DESC LIMIT 100'));
 }));
 
-router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, autorizarRoles, verificarPropiedadEstudiante((req) => req.params.estudianteId), asynchronous(async (req, res) => {
+router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificarPropiedadEstudiante((req) => req.params.estudianteId), asynchronous(async (req, res) => {
   const estudianteId = Number(req.params.estudianteId);
   const estudiante = await db.one('SELECT * FROM estudiantes WHERE id = $1', estudianteId);
   if (!estudiante) return res.status(404).json({ error: 'Estudiante no encontrado' });

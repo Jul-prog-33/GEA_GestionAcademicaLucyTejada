@@ -13,8 +13,8 @@ export class ValidadorMatricula {
     if (periodo.estado !== 'active' || hoy < periodo.matricula_inicio || hoy > periodo.matricula_fin) {
       throw new AppError(409, 'El periodo de matrícula no está abierto');
     }
-    if (!estudiante.activo || !grupo.activo || !grupo.programa_activo || !grupo.salon_activo) {
-      throw new AppError(409, 'El estudiante, programa, grupo o salón no está activo');
+    if (!estudiante.activo || !grupo.activo || !grupo.programa_activo || !grupo.salon_activo || !grupo.educador_activo) {
+      throw new AppError(409, 'El estudiante, programa, grupo, salón o educador no está activo');
     }
     const edad = calcularEdad(estudiante.fecha_nacimiento, periodo.fecha_inicio);
     if (edad < grupo.edad_minima || edad > grupo.edad_maxima) {

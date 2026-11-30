@@ -28,7 +28,13 @@ async function validarFranja(grupo, periodo, d, id = null) {
     WHERE s.fecha = $1 AND s.hora_inicio < $2 AND s.hora_fin > $3 AND s.estado <> 'cancelada'
       AND (g.salon_id = $4 OR g.educador_id = $5) AND ($6::integer IS NULL OR s.id <> $6) LIMIT 1`,
     d.fecha, d.horaFin, d.horaInicio, grupo.salon_id, grupo.educador_id, id);
-  if (solapamiento) throw new AppError(409, 'El salón o educador ya tiene una sesión en esa franja');
+  const horario = await db.one(`SELECT h.id FROM horarios_grupo h JOIN grupos g ON g.id = h.grupo_id
+    JOIN periodos p ON p.id = g.periodo_id
+    WHERE $1::date BETWEEN p.fecha_inicio AND p.fecha_fin AND h.dia = extract(isodow FROM $1::date)
+      AND h.inicio < $2::time AND h.fin > $3::time AND p.estado <> 'closed'
+      AND g.activo = 1 AND g.id <> $6 AND (g.salon_id = $4 OR g.educador_id = $5) LIMIT 1`,
+      d.fecha, d.horaFin, d.horaInicio, grupo.salon_id, grupo.educador_id, grupo.id);
+  if (solapamiento || horario) throw new AppError(409, 'El salón o educador ya tiene una sesión en esa franja');
 }
 
 router.post('/', autenticar, gestor, asynchronous(async (req, res) => {
@@ -53,6 +59,9 @@ for (const [ruta, evento] of [['reprogramar', 'CAMBIO_HORARIO'], ['cancelar', 'S
     const row = await db.transaction(async () => {
       await db.run('SELECT pg_advisory_xact_lock(731040)');
       const { grupo, periodo, sesion } = await sesionEditable(req, id, programacion);
+      if (ruta === 'cancelar' && sesion.estado === 'cancelada' && sesion.motivo_cancelacion === d.motivoCancelacion) return sesion;
+      if (ruta === 'reprogramar' && sesion.estado === 'programada' && sesion.fecha === d.fecha
+          && sesion.hora_inicio.slice(0, 5) === d.horaInicio && sesion.hora_fin.slice(0, 5) === d.horaFin) return sesion;
       if (sesion.estado !== 'programada') throw new AppError(409, 'La sesión ya fue realizada o cancelada');
       if (ruta === 'reprogramar') await validarFranja(grupo, periodo, d, id);
       const actual = ruta === 'cancelar'

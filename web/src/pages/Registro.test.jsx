@@ -1,49 +1,55 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Registro from './Registro.jsx';
 import { simularFetch } from '../test/fetchSimulado.js';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const llenar = async (u, { clave = 'Abcdef1!', confirmar = 'Abcdef1!' } = {}) => {
-  await u.type(screen.getByLabelText('Nombre completo'), 'Marta Ríos');
-  await u.type(screen.getByLabelText('Correo electrónico'), 'marta@x.test');
-  await u.type(screen.getByLabelText('Contraseña'), clave);
-  await u.type(screen.getByLabelText('Confirmar contraseña'), confirmar);
+const politica = { version: 'v1', titulo: 'Política' };
+const datos = {
+  Nombres: 'Marta', Apellidos: 'Ríos', 'Tipo de documento': 'CC', 'Número de documento': '11223344',
+  'Fecha de nacimiento': '1995-05-10', 'Teléfono': '3001234567', 'Dirección': 'Cra 4',
+  'Barrio o zona': 'Centro', 'Ciudad de origen': 'Pereira', 'Correo electrónico': 'marta@ejemplo.test',
+  'Contraseña': 'Abcdef1!', 'Confirmar contraseña': 'Abcdef1!'
 };
+async function montar(u, rest = {}, confirmar = datos['Confirmar contraseña']) {
+  const { llamadas } = simularFetch({ 'GET /api/privacidad/vigente': politica, ...rest });
+  render(<MemoryRouter><Registro /></MemoryRouter>);
+  for (const [label, value] of Object.entries({ ...datos, 'Confirmar contraseña': confirmar })) {
+    await u.type(screen.getByLabelText(label, { exact: true }), value);
+  }
+  await u.selectOptions(screen.getByLabelText('Género'), 'Femenino');
+  await u.click(screen.getByRole('checkbox', { name: /acepto la política/i }));
+  return llamadas;
+}
 
-describe('Registro público de solicitantes', () => {
-  it('envía nombre, correo y clave (sin rol) y muestra la confirmación con enlace al inicio de sesión', async () => {
+describe('Registro académico', () => {
+  it('envía el perfil, el rol y la aceptación y solicita el código de activación', async () => {
     const u = userEvent.setup();
-    const { llamadas } = simularFetch({ 'POST /api/auth/registro': { status: 201, cuerpo: { usuario: { id: 1 } } } });
-    render(<MemoryRouter><Registro /></MemoryRouter>);
-    await llenar(u);
-    await u.click(screen.getByRole('button', { name: /crear cuenta/i }));
-    await waitFor(() => expect(screen.getByText(/cuenta creada/i)).toBeInTheDocument());
-    expect(llamadas).toHaveLength(1);
-    expect(llamadas[0].cuerpo).toEqual({ nombre: 'Marta Ríos', correo: 'marta@x.test', clave: 'Abcdef1!' });
-    expect(screen.getByRole('link', { name: /iniciar sesión/i })).toHaveAttribute('href', '/login');
+    const llamadas = await montar(u, { 'POST /api/auth/registro': { status: 201, cuerpo: { ok: true } } });
+    await u.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/cuenta creada/i);
+    expect(llamadas.find(r => r.metodo === 'POST').cuerpo).toEqual({
+      nombres: 'Marta', apellidos: 'Ríos', tipo_doc: 'CC', numero_doc: '11223344', fecha_nacimiento: '1995-05-10',
+      telefono: '3001234567', direccion: 'Cra 4', barrio_zona: 'Centro', ciudad_origen: 'Pereira', genero: 'Femenino',
+      correo: 'marta@ejemplo.test', clave: 'Abcdef1!', version: 'v1', rol: 'estudiante', aceptaPrivacidad: true
+    });
+    expect(screen.getByLabelText('Código enviado por correo')).toBeInTheDocument();
   });
 
-  it('si la confirmación no coincide, avisa y no llama al servidor', async () => {
+  it('avisa si la confirmación no coincide y evita el envío', async () => {
     const u = userEvent.setup();
-    const { llamadas } = simularFetch({});
-    render(<MemoryRouter><Registro /></MemoryRouter>);
-    await llenar(u, { confirmar: 'Otra1234!' });
-    await u.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    const llamadas = await montar(u, {}, 'Otra1234!');
+    await u.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/no coincide/i);
-    expect(llamadas).toHaveLength(0);
+    expect(llamadas.filter(r => r.metodo === 'POST')).toHaveLength(0);
   });
 
-  it('muestra el mensaje del servidor cuando rechaza el registro (p. ej. clave débil o correo repetido)', async () => {
+  it('muestra un error de registro del servidor', async () => {
     const u = userEvent.setup();
-    simularFetch({ 'POST /api/auth/registro': { status: 409, cuerpo: { error: { code: 'CORREO_DUPLICADO', message: 'Ya existe un usuario con ese correo' } } } });
-    render(<MemoryRouter><Registro /></MemoryRouter>);
-    await llenar(u);
-    await u.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await montar(u, { 'POST /api/auth/registro': { status: 409, cuerpo: { error: 'Ya existe un usuario con ese correo' } } });
+    await u.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe un usuario con ese correo');
-    expect(screen.queryByText(/cuenta creada/i)).not.toBeInTheDocument();
   });
 });

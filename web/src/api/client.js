@@ -37,6 +37,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, isFor
   }
 
   const contentType = res.headers.get('content-type') || '';
+  if (res.status === 204) return null;
   if (contentType.includes('application/json')) return res.json();
   return res.blob();
 }
@@ -52,3 +53,4 @@ export async function descargarArchivo(path, nombreArchivo) {
   a.remove();
   URL.revokeObjectURL(url);
 }
+export const api = apiFetch;

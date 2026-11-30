@@ -41,7 +41,7 @@ router.get('/', asynchronous(async (req, res) => {
   res.json(await db.all(`${seleccionar} WHERE strpos(lower(g.codigo || ' ' || p.nombre), lower($1)) > 0
     AND ($2::integer IS NULL OR g.programa_id = $2) AND ($3::integer IS NULL OR g.periodo_id = $3)
     AND ($4::integer IS NULL OR g.educador_id = $4) AND ($5::integer IS NULL OR g.activo = $5)
-    AND ($6::boolean OR (p.activo = 1 AND per.estado = 'active'))
+    AND ($6::boolean OR (p.activo = 1 AND u.activo = 1 AND per.estado = 'active'))
     ORDER BY g.codigo LIMIT $7 OFFSET $8`,
     q.buscar, q.programaId, q.periodoId, educador ? req.user.id : null,
     admin || educador ? q.activo : 1, admin || educador, q.limite, offset(q)));
@@ -62,9 +62,22 @@ router.get('/:id', asynchronous(async (req, res) => {
   res.json(datos);
 }));
 
+router.get('/:id/matriculas', asynchronous(async (req, res) => {
+  const id = validar(idNumero, req.params.id);
+  await exigirGrupo(req, id);
+  const q = validar(paginacion, req.query);
+  res.json(await db.all(`SELECT m.id,m.estudiante_id,m.estado,e.nombres,e.apellidos
+    FROM matriculas m JOIN estudiantes e ON e.id = m.estudiante_id
+    WHERE m.grupo_id = $1 AND strpos(lower(e.nombres || ' ' || e.apellidos), lower($2)) > 0
+    ORDER BY e.apellidos,e.nombres,m.id LIMIT $3 OFFSET $4`, id, q.buscar,q.limite,offset(q)));
+}));
+
 async function guardar(req, id, datos) {
   return db.transaction(async () => {
     await db.run('SELECT pg_advisory_xact_lock(731040)');
+    const referencia = id ? await db.one('SELECT periodo_id FROM grupos WHERE id = $1', id) : null;
+    if (id && !referencia) throw new AppError(404, 'Grupo no encontrado');
+    await db.one('SELECT id FROM periodos WHERE id = $1 FOR SHARE', referencia?.periodo_id ?? datos.periodo_id);
     const previo = id ? await db.one(seleccionar + ' WHERE g.id = $1 FOR UPDATE OF g', id) : null;
     if (id && !previo) throw new AppError(404, 'Grupo no encontrado');
     const d = { activo: 1, ...previo, ...datos };

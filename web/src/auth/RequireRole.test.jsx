@@ -6,7 +6,7 @@ import RequireRole from './RequireRole.jsx';
 
 function montar(usuario, roles) {
   return render(
-    <AuthContext.Provider value={{ usuario, cargando: false }}>
+    <AuthContext.Provider value={{ usuario, cargando: false, debeCambiarClave: usuario?.debeCambiarClave }}>
       <MemoryRouter initialEntries={['/x']}>
         <Routes>
           <Route path="/login" element={<p>PAGINA LOGIN</p>} />
@@ -20,7 +20,7 @@ function montar(usuario, roles) {
 
 describe('RequireRole', () => {
   it('muestra el contenido cuando el rol está permitido', () => {
-    montar({ id: 1, rol: 'educador', debeCambiarClave: false }, ['educador', 'admin']);
+    montar({ id: 1, rol: 'educador', debeCambiarClave: false }, ['educador', 'administrativo']);
     expect(screen.getByText('CONTENIDO')).toBeInTheDocument();
   });
 

@@ -37,16 +37,29 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   if (typeof jwtSecret !== 'string' || Buffer.byteLength(jwtSecret) < 32) {
     throw new Error('JWT_SECRET must have at least 32 bytes');
   }
+  if (process.env.NODE_ENV === 'production' && jwtSecret.startsWith('local-demo-only')) {
+    throw new Error('The development JWT secret is prohibited in production');
+  }
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
   app.locals.jwtSecret = jwtSecret;
   app.use((_req, _res, next) => conConexion(connection, next));
   app.use(helmet());
+  if (process.env.NODE_ENV === 'production') {
+    app.use((req, res, next) => {
+      const start = performance.now();
+      res.once('finish', () => console.log(JSON.stringify({
+        level: 'info', event: 'http_request', method: req.method,
+        route: req.route?.path ?? null, status: res.statusCode, durationMs: Math.round(performance.now() - start)
+      })));
+      next();
+    });
+  }
   app.use(express.json({ limit: '1mb' }));
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.get('/api/ready', (_req, res, next) => {
-    connection.query('SELECT 1 FROM periodos LIMIT 1')
+    connection.query('SELECT 1 FROM mfa_recuperacion LIMIT 1')
       .then(() => res.json({ ok: true }), () => res.status(503).json({
         error: 'Base de datos no disponible',
         code: 'NOT_READY'
