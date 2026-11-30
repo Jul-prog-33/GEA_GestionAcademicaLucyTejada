@@ -1,25 +1,27 @@
-# Frontend implementation status
+# Estado de implementación del frontend
 
-Branch `desarrollo/frontend-final`. Reviewed baseline `485127a`.
+Rama `desarrollo/frontend-final`. Base revisada `a6245e8`.
 
-## Integrated in this revision
+## Integración
 
-- Administrative and strategic dashboards now use the approved metric cards, charts, geographic rankings, and six-indicator composition. Period and program filters call the real dashboard API, and Dirección retains aggregate report access.
-- Administrative student and guardian directories use server-side search, status filters and pagination. The forms implement assisted registration and permitted profile changes. The student form supports a guardian selector and the adulthood invitation workflow.
-- Program and group management use the approved table and dialog components. Program deactivation requires confirmation. Groups support creation, editing, activation and structured weekly schedules. Educators can view their assigned groups. Scheduling and capacity decisions remain on the API.
-- Student and guardian landing pages use the supplied welcome composition. Upcoming classes come from the scoped sessions endpoint, and guardians can select a represented minor.
-- The profile uses the approved profile banner and personal and contact sections. The sidebar uses role-specific navigation groups and is excluded from keyboard navigation while closed on mobile.
+- Matrículas con buscadores y paginación de estudiantes y grupos, confirmación, retiro con motivo y excepción administrativa. Oferta y trayectoria por estudiante o menor. Los periodos se crean, editan, activan y cierran con diálogos. Los directorios muestran información académica autorizada.
+- Inicio del educador, agenda, participantes, programación, reprogramación y cancelación. La asistencia conserva el estado sin registrar, admite cambios individuales y en bloque y muestra completitud y pérdida de cupo. Evaluaciones con historial y observaciones fechadas usan sus recursos correspondientes.
+- Hoja de vida con matrículas actuales e históricas, evaluaciones, detalle de asistencia, observaciones y agenda. Los acudientes tienen selección de menor, datos permitidos y autorización individual.
+- Centro de operación TI, cuentas con invitación de un solo uso, roles, estado y restablecimiento de MFA. Política pública con aceptación y gestión separada para publicar. Migración con carga, corrección, conciliación y vínculo de identidades. Indicadores y reportes ofrecen los filtros académicos completos. El catálogo estratégico expone solo identificadores y etiquetas de grupos.
+- Acceso, registro, activación, invitación, recuperación y cambio de contraseña. MFA genera un QR local y ofrece configuración manual y copia de los códigos de recuperación. El perfil sincroniza la identidad visible y reporta guardados parciales.
+- El frontend utiliza la hoja de diseño aprobada y ajustes de integración. Se retiraron la hoja de estilos anterior y las páginas sin ruta fuera de la gestión académica.
 
-## Verification
+## Pruebas
 
-- The full suite passed 23 backend tests and 15 frontend tests with a disposable PostgreSQL database. The dependency audit found zero vulnerabilities. Vite production build passed. OpenAPI validation passed with three warnings on the existing metadata and health operations.
-- Chromium signed in as all six roles and verified protected routes on direct navigation and refresh, mobile menu open and close with Escape, and no document overflow at 1440, 768 and 390 px. It also exercised guardian selection and the program and group dialogs. The test completed without page exceptions. Mutations were exercised by the integration suites where covered.
-- The `gea-final` development stack used the existing PostgreSQL volume and passed readiness checks at port 8080. Chromium loaded the rebuilt bundle. Screenshots are in [capturas](capturas/) and comparison status is in the [67-reference checklist](ACEPTACION_VISUAL.md).
-- The mixed k6 workload used a disposable PostgreSQL database, a local API and the separate reporting process. It reached 200 users, executed 6,423 HTTP requests with no unexpected status, downloaded four detailed and aggregate reports, and confirmed ten enrollments while rejecting ten for capacity. HTTP p95 was 3.78 s, dashboard p95 1.19 s, and report completion p95 3.43 s. Login p95 was 5.01 s and exceeded its 4 s threshold. The workload and thresholds were unchanged.
+- PostgreSQL desechable y migrado. Pasaron 23 pruebas de backend y 17 de frontend, incluidos el acceso al detalle de asistencia, el catálogo estratégico, la selección paginada para matrícula y los registros de asistencia pendientes. Pasó la compilación Vite. La auditoría reportó cero vulnerabilidades.
+- OpenAPI pasó con tres advertencias de la regla recomendada sobre licencia y respuestas 4xx en los recursos de disponibilidad. La configuración de Compose de producción pasó la validación sintáctica. No se han demostrado un despliegue de producción, SMTP externo, copias fuera del servidor ni disponibilidad mensual.
+- La prueba mixta de 200 usuarios utilizó las imágenes de Docker de GEA contra PostgreSQL desechable, API y procesador de reportes separados. Docker Desktop disponía de 8 CPU lógicas y 3,99 GB de memoria. Se registraron 15.462 solicitudes, cero respuestas inesperadas, diez matrículas confirmadas, diez denegadas por cupo y cuatro reportes detallados y agregados descargados.
+- Los p95 fueron 545,87 ms HTTP, 272,79 ms acceso, 134,72 ms indicadores, 398,57 ms matrícula y 1,16 s generación de reportes. Todos los umbrales del escenario pasaron. Entre 202 autenticaciones, el p95 de bcrypt incluyendo espera fue 167,2 ms, el de las consultas de límites 96,8 ms, el de búsqueda de cuenta 37,8 ms, el de adquisición e inicio de transacción 28,1 ms y el de transacción 46,3 ms. Las muestras puntuales de PostgreSQL no mostraron esperas por bloqueo. No se requirieron cambios en la seguridad ni en la configuración de hilos para esta ejecución.
 
-## Remaining
+- En `gea-final`, la compilación sirvió el paquete nuevo en el puerto 8080 y pasó `/api/ready`. El volumen `gea-final_pgdata` se conservó.
+- Chromium verificó navegación directa, recarga, menú móvil y cierre de sesión para los seis perfiles a 1440, 768 y 390 px. En la base desechable se comprobó persistencia de programas, registro y recuperación pública con Mailpit, invitaciones de docente y administrativo, y reemplazo de MFA. Dirección generó y descargó los tres formatos agregados.
 
-- Complete the remaining screen-by-screen design migration and visual comparisons. The dashboard comparison found remaining differences in typography and graphic details. Several legacy screens still depend on the previous CSS.
-- Finish enrollment administration and per-minor offer, the detailed group and educator session, attendance and evaluation interfaces, academic histories, remaining academic settings, report layouts, and TI user, privacy and historical reconciliation screens.
-- Finish authentication lifecycle screens including MFA QR, recovery codes and their browser acceptance. Complete end-to-end mutation verification for all roles.
-- Investigate login latency under concurrent load and repeat the load acceptance on the target deployment.
+## Aceptación pendiente
+
+- La [lista de aceptación](ACEPTACION_VISUAL.md) conserva 67 referencias y su estado. Las capturas de la línea base se conservan como evidencia histórica. Faltan las comparaciones visuales y los recorridos completos de mutación de las referencias que aún están abiertas. No se declara conformidad formal de accesibilidad.
+- El registro de Chromium documenta recorridos representativos. Queda pendiente completar la matriz de mutaciones para todos los roles, incluidos los casos de conflicto, transición, cierre académico, corrección histórica, privacidad y cierre de sesiones revocadas para todos los casos.
