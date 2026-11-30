@@ -1,10 +1,14 @@
 import express from 'express';
 import { resolve } from 'node:path';
+import { registrarAuditoria } from './services/auditoria.js';
 import { conConexion } from './db/index.js';
 import helmet from 'helmet';
 import authRoutes from './routes/auth.js';
 import usuariosRoutes from './routes/usuarios.js';
 import privacidadRoutes from './routes/privacidad.js';
+import personasRoutes from './routes/personas.js';
+import ofertaRoutes from './routes/oferta.js';
+import gruposRoutes from './routes/grupos.js';
 import periodosRoutes from './routes/periodos.js';
 import matriculasRoutes from './routes/matriculas.js';
 import sesionesRoutes from './routes/sesiones.js';
@@ -24,6 +28,7 @@ const obsSeguimiento = new ObservadorSeguimiento();
 publicadorEventos.suscribir('MATRICULA_CONFIRMADA', obsMatricula);
 publicadorEventos.suscribir('PERDIDA_CUPO', obsMatricula);
 publicadorEventos.suscribir('CAMBIO_HORARIO', obsSeguimiento);
+publicadorEventos.suscribir('SESION_CANCELADA', obsSeguimiento);
 publicadorEventos.suscribir('EVALUACION_REGISTRADA', obsSeguimiento);
 
 export function createApp({ connection, jwtSecret, webDist, trustProxy = false } = {}) {
@@ -51,6 +56,7 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   app.use('/api/auth', authRoutes);
   app.use('/api/usuarios', usuariosRoutes);
   app.use('/api/privacidad', privacidadRoutes);
+  app.use('/api/grupos', gruposRoutes);
   app.use('/api/periodos', periodosRoutes);
   app.use('/api/matriculas', matriculasRoutes);
   app.use('/api/sesiones', sesionesRoutes);
@@ -61,6 +67,8 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/reportes', reportesRoutes);
 
+  app.use('/api', ofertaRoutes);
+  app.use('/api', personasRoutes);
   app.use('/api', (_req, res) => res.status(404).json({
     error: 'Ruta no encontrada',
     code: 'NOT_FOUND'
@@ -69,6 +77,14 @@ export function createApp({ connection, jwtSecret, webDist, trustProxy = false }
     app.use(express.static(webDist));
     app.get('*', (_req, res) => res.sendFile(resolve(webDist, 'index.html')));
   }
+  app.use((err, req, res, next) => {
+    if (err.status === 403) {
+      return registrarAuditoria({ usuarioId: req.user?.id, rol: req.user?.rol, accion: 'ACCESO_DENEGADO',
+        recurso: req.baseUrl + req.path, resultado: 'DENEGADO', ip: req.ip })
+        .then(() => next(err), next);
+    }
+    return next(err);
+  });
   app.use((err, _req, res, next) => {
     if (res.headersSent) return next(err);
     const conflict = err.code === '23505' || err.code === '23P01';

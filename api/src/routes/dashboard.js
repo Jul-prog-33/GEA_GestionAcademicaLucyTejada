@@ -67,7 +67,7 @@ router.get('/', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.DIRECCION
       p.id, p.codigo, p.nombre,
       COUNT(DISTINCT g.id)::integer AS total_grupos,
       COALESCE(SUM(g.cupos), 0) AS cupos_totales,
-      COALESCE(SUM(g.cupos_ocupados), 0) AS cupos_ocupados
+      COALESCE(SUM((SELECT count(*) FROM matriculas m WHERE m.grupo_id = g.id AND m.estado = 'activa')), 0) AS cupos_ocupados
     FROM programas p
     LEFT JOIN grupos g ON g.programa_id = p.id AND ($1::integer IS NULL OR g.periodo_id = $1)
     GROUP BY p.id

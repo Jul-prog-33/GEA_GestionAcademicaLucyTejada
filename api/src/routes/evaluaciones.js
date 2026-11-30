@@ -1,41 +1,40 @@
-import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
+import { z } from 'zod';
+import { asynchronous } from '../middleware/asynchronous.js';
 import { db } from '../db/index.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
+import { AppError } from '../errors.js';
+import { grupoEditable } from '../services/seguimiento.js';
+import { auditarGestion } from '../services/gestion.js';
+import { idNumero, validar } from '../validators.js';
 import { publicadorEventos } from '../observers/PublicadorEventos.js';
 
 const router = express.Router();
 const ESCALA = { Bajo: 1, Intermedio: 2, Alto: 3 };
 
-router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO), asynchronous(async (req, res) => {
-  const { matriculaId, nivel, comentario = '' } = req.body || {};
-  if (!matriculaId || !ESCALA[nivel]) {
-    return res.status(400).json({ error: 'matriculaId y nivel válido (Bajo, Intermedio, Alto) son obligatorios' });
-  }
-
-  const mat = await db.one('SELECT * FROM matriculas WHERE id = $1', Number(matriculaId));
-  if (!mat) return res.status(404).json({ error: 'Matrícula no encontrada' });
-
-  await db.run(`
-    INSERT INTO evaluaciones (matricula_id, estudiante_id, grupo_id, periodo_id, educador_id, nivel, puntaje, comentario)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    ON CONFLICT (matricula_id)
-    DO UPDATE SET nivel = excluded.nivel, puntaje = excluded.puntaje, comentario = excluded.comentario, educador_id = excluded.educador_id
-  `, mat.id, mat.estudiante_id, mat.grupo_id, mat.periodo_id, req.user.id, nivel, ESCALA[nivel], comentario.trim());
-
-  const evaluacion = await db.one('SELECT * FROM evaluaciones WHERE matricula_id = $1', mat.id);
-  const estudiante = await db.one('SELECT * FROM estudiantes WHERE id = $1', mat.estudiante_id);
-  const grupo = await db.one('SELECT * FROM grupos WHERE id = $1', mat.grupo_id);
-
-  await publicadorEventos.emitir('EVALUACION_REGISTRADA', {
-    estudiante,
-    grupo,
-    detalle: { nivel, puntaje: ESCALA[nivel] },
-    db
+router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
+  const d = validar(z.object({ matriculaId: idNumero, nivel: z.enum(['Bajo', 'Intermedio', 'Alto']),
+    comentario: z.string().trim().max(4000).default('') }), req.body);
+  const evaluacion = await db.transaction(async () => {
+    const referencia = await db.one('SELECT grupo_id FROM matriculas WHERE id = $1', d.matriculaId);
+    if (!referencia) throw new AppError(404, 'Matrícula no encontrada');
+    const { grupo } = await grupoEditable(req, referencia.grupo_id);
+    const mat = await db.one('SELECT * FROM matriculas WHERE id = $1 FOR UPDATE', d.matriculaId);
+    if (mat.estado === 'retirada') throw new AppError(409, 'La matrícula está retirada');
+    const previa = await db.one('SELECT * FROM evaluaciones WHERE matricula_id = $1', mat.id);
+    if (previa?.nivel === d.nivel && previa.comentario === d.comentario) return previa;
+    const actual = await db.one(`INSERT INTO evaluaciones (matricula_id, estudiante_id, grupo_id, periodo_id, educador_id, nivel, puntaje, comentario)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (matricula_id) DO UPDATE SET nivel = excluded.nivel,
+        puntaje = excluded.puntaje, comentario = excluded.comentario, educador_id = excluded.educador_id
+      RETURNING *`, mat.id, mat.estudiante_id, mat.grupo_id, mat.periodo_id, req.user.id, d.nivel, ESCALA[d.nivel], d.comentario);
+    await db.run('INSERT INTO evaluaciones_historial (evaluacion_id,educador_id,nivel,comentario) VALUES ($1,$2,$3,$4)',
+      actual.id, req.user.id, d.nivel, d.comentario);
+    await auditarGestion(req, previa ? 'EVALUACION_MODIFICADA' : 'EVALUACION_REGISTRADA', 'evaluacion', actual.id);
+    const estudiante = await db.one('SELECT id,nombres,apellidos FROM estudiantes WHERE id = $1', mat.estudiante_id);
+    await publicadorEventos.emitir('EVALUACION_REGISTRADA', { estudiante, grupo, detalle: { nivel: d.nivel }, db });
+    return actual;
   });
-
   res.status(201).json(evaluacion);
 }));
-
 export default router;

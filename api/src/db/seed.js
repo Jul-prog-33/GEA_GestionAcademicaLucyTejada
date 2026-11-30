@@ -32,9 +32,9 @@ export async function ejecutarSeed(conexion = db) {
     }
 
     await conexion.run(`
-      INSERT INTO periodos (nombre, fecha_inicio, fecha_fin, vigente, max_ausencias_perdida_cupo)
-      VALUES ('2026-1', '2026-02-01', '2026-06-30', 0, 3),
-             ('2026-2', '2026-08-01', '2026-12-15', 1, 3)
+      INSERT INTO periodos (nombre, fecha_inicio, fecha_fin, vigente, estado, max_ausencias_perdida_cupo, matricula_inicio, matricula_fin)
+      VALUES ('2026-1', '2026-02-01', '2026-06-30', 0, 'closed', 3, '2026-02-01', '2026-06-30'),
+             ('2026-2', '2026-08-01', '2026-12-15', 1, 'active', 3, '2026-08-01', '2026-12-15')
      ON CONFLICT DO NOTHING`);
 
     const secretoJwt = process.env.JWT_SECRET;
@@ -92,15 +92,25 @@ export async function ejecutarSeed(conexion = db) {
              (NULL, $2, 'TI', '1088900100', 'Sofía', 'Londoño', '2014-09-22', 'Femenino', NULL, 'Cra 7 # 18-20', 'Centro', 'Pereira', 'v1.0-2026')
      ON CONFLICT DO NOTHING`, uAdulto.id, acudiente.id);
 
+    await conexion.run("INSERT INTO salones (nombre) VALUES ('Salón 301 - Danza'), ('Salón 402 - Teatro') ON CONFLICT DO NOTHING");
+    await conexion.run("INSERT INTO aceptaciones_privacidad (usuario_id,version) VALUES ($1,'v1.0-2026'),($2,'v1.0-2026') ON CONFLICT DO NOTHING", uAcudiente.id, uAdulto.id);
     const periodo = await conexion.one('SELECT id FROM periodos WHERE nombre = $1', '2026-2');
     const progDanza = await conexion.one('SELECT id FROM programas WHERE codigo = $1', 'DANZA');
     const progTeatro = await conexion.one('SELECT id FROM programas WHERE codigo = $1', 'TEATRO');
 
     await conexion.run(`
-      INSERT INTO grupos (programa_id, periodo_id, educador_id, codigo, salon, horario_texto, edad_minima, edad_maxima, cupos, cupos_ocupados, activo)
-      VALUES ($1, $2, $3, 'DAN-2026-2-INF', 'Salón 301 - Danza', 'Martes y Jueves 15:00-17:00', 8, 15, 20, 0, 1),
-             ($4, $5, $6, 'TEA-2026-2-ADU', 'Salón 402 - Teatro', 'Miércoles y Viernes 18:00-20:00', 18, 60, 15, 0, 1)
+      INSERT INTO grupos (programa_id, periodo_id, educador_id, codigo, salon, salon_id, horario_texto, edad_minima, edad_maxima, cupos, activo)
+      VALUES ($1, $2, $3, 'DAN-2026-2-INF', 'Salón 301 - Danza', (SELECT id FROM salones WHERE nombre = 'Salón 301 - Danza'), 'Martes y Jueves 15:00-17:00', 8, 15, 20, 1),
+             ($4, $5, $6, 'TEA-2026-2-ADU', 'Salón 402 - Teatro', (SELECT id FROM salones WHERE nombre = 'Salón 402 - Teatro'), 'Miércoles y Viernes 18:00-20:00', 18, 60, 15, 1)
      ON CONFLICT DO NOTHING`, progDanza.id, periodo.id, uEduDanza.id, progTeatro.id, periodo.id, uEduTeatro.id);
+
+    await conexion.run(`INSERT INTO horarios_grupo (grupo_id,dia,inicio,fin)
+      SELECT g.id, h.dia, h.inicio::time, h.fin::time
+      FROM (VALUES ('DAN-2026-2-INF',2,'15:00','17:00'), ('DAN-2026-2-INF',4,'15:00','17:00'),
+        ('TEA-2026-2-ADU',3,'18:00','20:00'), ('TEA-2026-2-ADU',5,'18:00','20:00')) h(codigo,dia,inicio,fin)
+      JOIN grupos g ON g.codigo = h.codigo ON CONFLICT DO NOTHING`);
+    await conexion.run(`INSERT INTO educadores (usuario_id,especialidad) VALUES ($1,'Danza'),($2,'Teatro')
+      ON CONFLICT DO NOTHING`, uEduDanza.id, uEduTeatro.id);
 
   });
 }

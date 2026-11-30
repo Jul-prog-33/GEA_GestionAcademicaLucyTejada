@@ -1,23 +1,31 @@
-import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
+import { z } from 'zod';
+import { asynchronous } from '../middleware/asynchronous.js';
 import { db } from '../db/index.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
+import { AppError } from '../errors.js';
+import { grupoEditable } from '../services/seguimiento.js';
+import { auditarGestion } from '../services/gestion.js';
+import { fechaIso, hoyBogota, idNumero, validar } from '../validators.js';
 
 const router = express.Router();
 
-router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO), asynchronous(async (req, res) => {
-  const { estudianteId, grupoId, fecha, texto } = req.body || {};
-  if (!estudianteId || !grupoId || !texto || !texto.trim()) {
-    return res.status(400).json({ error: 'estudianteId, grupoId y texto son obligatorios' });
-  }
-  const fechaObs = fecha || new Date().toISOString().slice(0, 10);
-  const info = await db.one(`
-    INSERT INTO observaciones (estudiante_id, grupo_id, educador_id, fecha, texto)
-    VALUES ($1, $2, $3, $4, $5)
-   RETURNING id`, Number(estudianteId), Number(grupoId), req.user.id, fechaObs, texto.trim());
-
-  res.status(201).json(await db.one('SELECT * FROM observaciones WHERE id = $1', info.id));
+router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
+  const d = validar(z.object({ estudianteId: idNumero, grupoId: idNumero, fecha: fechaIso.optional(),
+    texto: z.string().trim().min(1).max(4000) }), req.body);
+  const fecha = d.fecha ?? hoyBogota();
+  const observacion = await db.transaction(async () => {
+    const { periodo } = await grupoEditable(req, d.grupoId);
+    if (fecha > hoyBogota() || fecha < periodo.fecha_inicio || fecha > periodo.fecha_fin) throw new AppError(400, 'La fecha está fuera del periodo');
+    if (!await db.one("SELECT id FROM matriculas WHERE estudiante_id = $1 AND grupo_id = $2 AND estado <> 'retirada' LIMIT 1 FOR SHARE", d.estudianteId, d.grupoId)) {
+      throw new AppError(409, 'El estudiante no tiene una matrícula elegible en el grupo');
+    }
+    const row = await db.one(`INSERT INTO observaciones (estudiante_id,grupo_id,educador_id,fecha,texto)
+      VALUES ($1,$2,$3,$4,$5) RETURNING *`, d.estudianteId, d.grupoId, req.user.id, fecha, d.texto);
+    await auditarGestion(req, 'OBSERVACION_REGISTRADA', 'observacion', row.id);
+    return row;
+  });
+  res.status(201).json(observacion);
 }));
-
 export default router;

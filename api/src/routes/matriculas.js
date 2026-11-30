@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { idNumero, textoCorto, validar } from '../validators.js';
 import { asynchronous } from '../middleware/asynchronous.js';
 import express from 'express';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
@@ -8,10 +10,10 @@ const router = express.Router();
 
 router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, ROLES.ADMINISTRATIVO), asynchronous(async (req, res, next) => {
   try {
-    const { estudianteId, grupoId } = req.body || {};
+    const { estudianteId, grupoId, excepcion } = validar(z.object({ estudianteId: idNumero, grupoId: idNumero, excepcion: textoCorto.optional() }), req.body);
     const matricula = await matriculaService.matricular({
-      estudianteId: Number(estudianteId),
-      grupoId: Number(grupoId),
+      estudianteId,
+      grupoId, excepcion,
       solicitante: req.user,
       ip: req.ip
     });
@@ -23,9 +25,9 @@ router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, R
 
 router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO), asynchronous(async (req, res, next) => {
   try {
-    const { motivoRetiro } = req.body || {};
+    const { motivoRetiro } = validar(z.object({ motivoRetiro: textoCorto }), req.body);
     const matricula = await matriculaService.retirar({
-      matriculaId: Number(req.params.id),
+      matriculaId: validar(idNumero, req.params.id),
       motivoRetiro,
       actor: req.user,
       ip: req.ip
