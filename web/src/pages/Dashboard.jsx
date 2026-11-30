@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Icon } from '../icons.js';
+import FiltrosAcademicos, { academicFilters } from '../components/FiltrosAcademicos.jsx';
 
 const number = new Intl.NumberFormat('es-CO');
 const format = value => number.format(value);
@@ -60,11 +61,11 @@ function Participation({ programs }) {
 
 export default function Dashboard() {
   const { usuario } = useAuth();
-  const [filters, setFilters] = useState({ periodoId: '', programaId: '' });
+  const [filters, setFilters] = useState(academicFilters);
   const [catalogs, setCatalogs] = useState({ periods: [], programs: [] });
   const [catalogError, setCatalogError] = useState('');
   const [result, setResult] = useState({});
-  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  const query = new URLSearchParams(Object.entries(filters).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,20 +92,7 @@ export default function Dashboard() {
         <p>{strategic ? 'Indicadores consolidados para la planificación cultural.' : 'Panorama de la actividad académica y el desempeño del centro.'}</p></div>
       <div className="actions"><Link className="btn primary" to="/reportes"><Icon name="download" /> Generar reporte</Link></div>
     </header>
-    <div className="filter-strip">
-      <label className="period-label"><Icon name="calendar" /> Periodo académico
-        <select value={filters.periodoId} onChange={event => setFilters({ ...filters, periodoId: event.target.value })}>
-          <option value="">Todos los periodos</option>
-          {catalogs.periods.map(p => <option key={p.id} value={p.id}>{p.nombre}{p.vigente ? ' · Vigente' : ''}</option>)}
-        </select>
-      </label>
-      <label>Programa
-        <select value={filters.programaId} onChange={event => setFilters({ ...filters, programaId: event.target.value })}>
-          <option value="">Todos los programas</option>
-          {catalogs.programs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-        </select>
-      </label>
-    </div>
+    <FiltrosAcademicos value={filters} onChange={setFilters} periods={catalogs.periods} programs={catalogs.programs} />
     {catalogError && <p role="alert">No se pudieron cargar los filtros. {catalogError}</p>}
     {result.query !== query ? <p role="status" className="panel">Cargando indicadores…</p>
       : result.error ? <p role="alert" className="panel">{result.error}</p>

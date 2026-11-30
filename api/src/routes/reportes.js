@@ -11,7 +11,7 @@ import { filtrosAcademicos } from '../services/filtrosAcademicos.js';
 import { formatosReporte, tiposReporte } from '../services/formatosReporte.js';
 import { auditarGestion, offset, paginacion } from '../services/gestion.js';
 import { exigirGrupo } from './grupos.js';
-import { validar } from '../validators.js';
+import { idNumero, validar } from '../validators.js';
 
 const router = express.Router();
 const campos = 'id, tipo, formato, filtros, estado, creado_en, actualizado_en, error';
@@ -32,6 +32,19 @@ async function scope(req,tipo,filtros) {
   return { tipo:tipo ?? (req.user.rol===ROLES.DIRECCION ? 'agregado' : 'detallado'),grupo };
 }
 const documentoConsulta=filtrosAcademicos.extend({ tipo:tipoReporte.optional() });
+router.get('/catalogo-grupos', asynchronous(async (req, res) => {
+  const q = validar(paginacion.extend({ periodoId: idNumero.optional(), programaId: idNumero.optional() }), req.query);
+  const owner = req.user.rol === ROLES.EDUCADOR ? req.user.id : null;
+  res.json(await db.all(`
+    SELECT g.id, g.codigo, p.nombre AS programa_nombre, per.nombre AS periodo
+    FROM grupos g JOIN programas p ON p.id = g.programa_id JOIN periodos per ON per.id = g.periodo_id
+    WHERE ($1::int IS NULL OR g.educador_id = $1) AND ($2::int IS NULL OR g.periodo_id = $2)
+      AND ($3::int IS NULL OR g.programa_id = $3)
+      AND strpos(lower(g.codigo || ' ' || p.nombre), lower($4)) > 0
+    ORDER BY g.codigo, g.id LIMIT $5 OFFSET $6
+  `, owner, q.periodoId, q.programaId, q.buscar, q.limite, offset(q)));
+}));
+
 router.get('/', asynchronous(async (req,res) => {
   const { tipo,...filtros }=validar(documentoConsulta,req.query);
   const acceso=await scope(req,tipo,filtros);

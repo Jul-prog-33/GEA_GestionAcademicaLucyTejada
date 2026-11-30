@@ -27,6 +27,8 @@ import Programas from './pages/Programas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import MisGrupos from './pages/MisGrupos.jsx';
 import InicioEducador from './pages/InicioEducador.jsx';
+import InicioTI from './pages/InicioTI.jsx';
+import Usuarios from './pages/Usuarios.jsx';
 import './styles.css';
 import './design.css';
 import './integration.css';
@@ -67,6 +69,9 @@ function AppRoutes() {
       <Route path="/mi-academico" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><MiAcademico /></RutaProtegida>} />
       <Route path="/hoja-vida/:estudianteId" element={<RutaProtegida roles={['estudiante', 'acudiente', 'administrativo']}><HojaDeVida /></RutaProtegida>} />
       <Route path="/reportes" element={<RutaProtegida roles={['administrativo', 'direccion','educador']}><Reportes /></RutaProtegida>} />
+      <Route path="/inicio-ti" element={<RutaProtegida roles={['ti']}><InicioTI /></RutaProtegida>} />
+      <Route path="/usuarios" element={<RutaProtegida roles={['ti']}><Usuarios /></RutaProtegida>} />
+      <Route path="/gestion-privacidad" element={<RutaProtegida roles={['ti']}><Privacidad key="gestion" management /></RutaProtegida>} />
       <Route path="/auditoria" element={<RutaProtegida roles={['ti']}><Monitoreo key="auditoria" recurso="auditoria" /></RutaProtegida>} />
       <Route path="/notificaciones" element={<RutaProtegida roles={['ti']}><Monitoreo key="notificaciones" recurso="notificaciones" /></RutaProtegida>} />
       <Route path="/migracion" element={<RutaProtegida roles={['ti', 'administrativo']}><Migracion /></RutaProtegida>} />
