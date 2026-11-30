@@ -73,6 +73,12 @@ router.get(['/:id/matriculas','/:id/estudiantes'], asynchronous(async (req, res)
     ORDER BY e.apellidos,e.nombres,m.id LIMIT $3 OFFSET $4`, id, q.buscar,q.limite,offset(q)));
 }));
 
+router.get('/:grupoId/sesiones', asynchronous(async (req, res) => {
+  const grupoId = validar(idNumero, req.params.grupoId);
+  await exigirGrupo(req, grupoId);
+  res.json(await db.all('SELECT * FROM sesiones WHERE grupo_id = $1 ORDER BY fecha, hora_inicio LIMIT 500', grupoId));
+}));
+
 async function guardar(req, id, datos) {
   return db.transaction(async () => {
     await bloquearOcupacion();
@@ -82,8 +88,10 @@ async function guardar(req, id, datos) {
     const previo = id ? await db.one(seleccionar + ' WHERE g.id = $1 FOR UPDATE OF g', id) : null;
     if (id && !previo) throw new AppError(404, 'Grupo no encontrado');
     const d = { activo: 1, ...previo, ...datos };
-    if (!d.activo && previo?.ocupados) throw new AppError(409,'Retire las matrículas activas antes de desactivar el grupo');
-    if (d.edad_minima > d.edad_maxima || d.cupos < (previo?.ocupados ?? 0)) {
+    // Take the occupancy snapshot only after acquiring the group row lock.
+    const ocupados = id ? (await db.one("SELECT count(*)::int AS total FROM matriculas WHERE grupo_id=$1 AND estado='activa'",id)).total : 0;
+    if (!d.activo && ocupados) throw new AppError(409,'Retire las matrículas activas antes de desactivar el grupo');
+    if (d.edad_minima > d.edad_maxima || d.cupos < ocupados) {
       throw new AppError(409, 'Revise las edades y la capacidad disponible');
     }
     if (previo && (previo.periodo_id !== d.periodo_id || previo.programa_id !== d.programa_id)) {

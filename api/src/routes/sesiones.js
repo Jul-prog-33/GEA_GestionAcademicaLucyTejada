@@ -17,6 +17,8 @@ const gestor = autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO);
 const franja = z.object({ fecha: fechaIso, horaInicio: hora, horaFin: hora }).refine(d => d.horaInicio < d.horaFin);
 const programacion = { administrar: true };
 
+
+
 router.get('/grupo/:grupoId', autenticar, gestor, asynchronous(async (req, res) => {
   const grupoId = validar(idNumero, req.params.grupoId);
   await exigirGrupo(req, grupoId);
@@ -52,8 +54,13 @@ for (const [ruta, evento] of [['reprogramar', 'CAMBIO_HORARIO'], ['cancelar', 'S
       if (ruta === 'reprogramar') await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin,id);
       const actual = ruta === 'cancelar'
         ? await db.one("UPDATE sesiones SET estado = 'cancelada', revision_agenda=revision_agenda+1, motivo_cancelacion = $1 WHERE id = $2 RETURNING *", d.motivoCancelacion, id)
-        : await db.one(`UPDATE sesiones SET fecha = $1, hora_inicio = $2, hora_fin = $3, revision_agenda=revision_agenda+1
-          WHERE id = $4 RETURNING *`, d.fecha,d.horaInicio,d.horaFin,id);
+        : await db.one(`UPDATE sesiones s SET fecha = $1, hora_inicio = $2, hora_fin = $3, revision_agenda=revision_agenda+1,
+          fecha_recurrencia=CASE WHEN $5 THEN s.fecha ELSE s.fecha_recurrencia END,
+          inicio_recurrencia=CASE WHEN $5 THEN s.hora_inicio ELSE s.inicio_recurrencia END,
+          fin_recurrencia=CASE WHEN $5 THEN s.hora_fin ELSE s.fin_recurrencia END
+          WHERE id = $4 RETURNING *`, d.fecha,d.horaInicio,d.horaFin,id,
+          sesion.revision_agenda===0 && Boolean(await db.one(`SELECT 1 FROM horarios_grupo WHERE grupo_id=$1
+            AND dia=extract(isodow FROM $2::date) AND inicio=$3 AND fin=$4`,grupo.id,sesion.fecha,sesion.hora_inicio,sesion.hora_fin)));
       await auditarGestion(req, ruta === 'cancelar' ? 'SESION_CANCELADA' : 'SESION_REPROGRAMADA', 'sesion', id);
       await publicadorEventos.emitir(evento, { grupo, sesion: actual, db });
       return actual;

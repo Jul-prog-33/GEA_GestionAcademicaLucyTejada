@@ -9,15 +9,31 @@ export async function validarOcupacion({ salonId, grupoId, desde, hasta, dia, in
     FROM horarios_grupo h JOIN grupos g ON g.id=h.grupo_id JOIN periodos p ON p.id=g.periodo_id
     WHERE g.salon_id=$1 AND g.activo=1 AND p.estado<>'closed' AND g.id IS DISTINCT FROM $7::int
       AND h.dia=$4 AND h.inicio<$6::time AND h.fin>$5::time
+  ), ocurrencias AS (
+    SELECT *, desde+((dia-extract(isodow FROM desde)::int+7)%7) AS primera FROM franjas
   )
-  SELECT 1 FROM franjas
-  WHERE desde+((dia-extract(isodow FROM desde)::int+7)%7)<=hasta
+  SELECT 1 FROM ocurrencias o
+  WHERE o.primera<=o.hasta AND 1+(o.hasta-o.primera)/7 > (
+    SELECT count(DISTINCT coalesce(s.fecha_recurrencia,s.fecha))
+    FROM sesiones s WHERE s.grupo_id=o.id AND
+      (s.fecha_recurrencia IS NOT NULL OR s.estado='cancelada') AND
+      coalesce(s.fecha_recurrencia,s.fecha) BETWEEN o.primera AND o.hasta AND
+      extract(isodow FROM coalesce(s.fecha_recurrencia,s.fecha))=o.dia AND
+      coalesce(s.inicio_recurrencia,s.hora_inicio)=o.inicio AND
+      coalesce(s.fin_recurrencia,s.hora_fin)=o.fin
+  )
   UNION ALL
   SELECT 1 FROM sesiones s JOIN grupos g ON g.id=s.grupo_id JOIN periodos p ON p.id=g.periodo_id
   WHERE g.salon_id=$1 AND g.activo=1 AND p.estado<>'closed' AND s.estado<>'cancelada'
     AND s.fecha BETWEEN $2::date AND $3::date AND extract(isodow FROM s.fecha)=$4
     AND s.hora_inicio<$6::time AND s.hora_fin>$5::time AND s.id IS DISTINCT FROM $8::int
-    AND (NOT $9::boolean OR g.id IS DISTINCT FROM $7::int) LIMIT 1`,
+    AND (NOT $9::boolean OR (g.id IS DISTINCT FROM $7::int AND NOT EXISTS (
+      SELECT 1 FROM sesiones ex WHERE ex.grupo_id=$7
+        AND (ex.fecha_recurrencia IS NOT NULL OR ex.estado='cancelada')
+        AND coalesce(ex.fecha_recurrencia,ex.fecha)=s.fecha
+        AND coalesce(ex.inicio_recurrencia,ex.hora_inicio)=$5::time
+        AND coalesce(ex.fin_recurrencia,ex.hora_fin)=$6::time
+    ))) LIMIT 1`,
     salonId,desde,hasta,dia,inicio,fin,grupoId,sesionId,recurrente);
   if (conflicto) throw new AppError(409,'El salón ya está ocupado en esa franja');
 }

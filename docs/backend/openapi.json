@@ -4108,67 +4108,6 @@
         }
       }
     },
-    "/sesiones/grupo/{grupoId}": {
-      "get": {
-        "operationId": "get_sesiones_grupo_grupoId",
-        "tags": [
-          "sesiones"
-        ],
-        "summary": "List sessions for a group in scope",
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SesionAcademica"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400InvalidInput"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404ResourceUnavailable"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429RequestLimitReached"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500InternalError"
-          }
-        },
-        "x-roles": [
-          "educador",
-          "administrativo"
-        ],
-        "parameters": [
-          {
-            "name": "grupoId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 2147483647
-            }
-          }
-        ]
-      }
-    },
     "/sesiones": {
       "post": {
         "operationId": "post_sesiones",
@@ -6810,6 +6749,68 @@
             }
           }
         }
+      }
+    },
+    "/grupos/{grupoId}/sesiones": {
+      "get": {
+        "operationId": "get_sesiones_grupo_grupoId",
+        "tags": [
+          "sesiones"
+        ],
+        "summary": "List sessions for a group in scope",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SesionAcademica"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401MissingExpiredOrRevokedSession"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403RoleOrResourceAccessDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404ResourceUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409ConflictingStateOrResource"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429RequestLimitReached"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500InternalError"
+          }
+        },
+        "x-roles": [
+          "educador",
+          "administrativo"
+        ],
+        "parameters": [
+          {
+            "name": "grupoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "The legacy GET /sesiones/grupo/{grupoId} remains available for compatible consumers."
       }
     }
   },

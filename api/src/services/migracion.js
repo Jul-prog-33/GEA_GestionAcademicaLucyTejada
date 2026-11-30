@@ -38,10 +38,16 @@ async function validarFilas(id, periodo, paraConciliar = false) {
     const campos = Object.fromEntries(Object.entries(JSON.parse(row.datos_crudos_json)).filter(([, valor]) => valor !== ''));
     const parsed = filaSchema.safeParse(campos);
     const errores = [];
-    let grupo, estudiante;
+    let grupo, estudiante, identidadId;
     if (parsed.success) {
       const d = parsed.data;
-      const clave = JSON.stringify([d.tipo_doc,d.numero_doc,d.grupo_codigo]);
+      const {numero} = await db.one('SELECT normalizar_documento($1) AS numero', d.numero_doc);
+      const clave = JSON.stringify([d.tipo_doc,numero,d.grupo_codigo]);
+      if (!numero) errores.push('Número de documento inválido');
+      const identidades = await db.all(`SELECT id FROM historico_identidades WHERE upper(trim(tipo_doc))=$1
+        AND normalizar_documento(numero_doc)=$2 ORDER BY id LIMIT 2`,d.tipo_doc,numero);
+      if (identidades.length > 1) errores.push('Existen múltiples identidades históricas con el documento');
+      identidadId = identidades[0]?.id;
       if (referencias.has(clave)) errores.push('Identidad y grupo duplicados en la fila ' + referencias.get(clave));
       else referencias.set(clave, row.fila_numero);
       grupo = await db.one(`SELECT g.id FROM grupos g JOIN periodos p ON p.id = g.periodo_id
@@ -51,7 +57,10 @@ async function validarFilas(id, periodo, paraConciliar = false) {
         WHERE h.grupo_id = $1 AND i.tipo_doc = $2 AND i.numero_doc = $3`, grupo.id, d.tipo_doc, d.numero_doc)) {
         errores.push('El registro histórico ya existe');
       }
-      const existente = await db.one('SELECT id,fecha_nacimiento FROM estudiantes WHERE tipo_doc = $1 AND numero_doc = $2', d.tipo_doc, d.numero_doc);
+      const existentes = await db.all(`SELECT id,fecha_nacimiento FROM estudiantes WHERE upper(trim(tipo_doc))=$1
+        AND normalizar_documento(numero_doc)=$2 ORDER BY id LIMIT 2`,d.tipo_doc,numero);
+      if (existentes.length>1) errores.push('El documento coincide con más de un estudiante');
+      const [existente] = existentes;
       if (existente && d.fecha_nacimiento && d.fecha_nacimiento !== existente.fecha_nacimiento) {
         errores.push('La fecha de nacimiento no coincide con la identidad registrada');
       }
@@ -65,7 +74,7 @@ async function validarFilas(id, periodo, paraConciliar = false) {
     } else errores.push(...parsed.error.issues.map(issue => 'Campo inválido: ' + issue.path.join('.')));
     await db.run('UPDATE migracion_staging SET estado = $1, errores_json = $2 WHERE id = $3',
       errores.length ? 'error' : 'valido', errores.length ? JSON.stringify(errores) : null, row.id);
-    if (!errores.length && paraConciliar) candidatas.push({ row, d: parsed.data, grupo, estudiante });
+    if (!errores.length && paraConciliar) candidatas.push({ row, d: parsed.data, grupo, estudiante, identidadId });
   }
   return candidatas;
 }
@@ -120,12 +129,12 @@ export function conciliarLoteStaging(req, id) {
     await db.run('SELECT pg_advisory_xact_lock(731042)');
     const periodo = await contexto(id);
     const candidatas = await validarFilas(id, periodo, true);
-    for (const { row, d, grupo, estudiante } of candidatas) {
-      const identidad = await db.one(`INSERT INTO historico_identidades (tipo_doc,numero_doc) VALUES ($1,$2)
-        ON CONFLICT (tipo_doc,numero_doc) DO UPDATE SET numero_doc = excluded.numero_doc RETURNING id`, d.tipo_doc, d.numero_doc);
+    for (const { row, d, grupo, estudiante, identidadId } of candidatas) {
+      const idIdentidad = identidadId ?? (await db.one(`INSERT INTO historico_identidades (tipo_doc,numero_doc) VALUES ($1,$2)
+        ON CONFLICT (tipo_doc,numero_doc) DO UPDATE SET numero_doc = excluded.numero_doc RETURNING id`, d.tipo_doc, d.numero_doc)).id;
       await db.run(`INSERT INTO historico_academico (lote_id,staging_id,identidad_id,grupo_id,periodo_id,estudiante_id,
         nombres,apellidos,fecha_nacimiento,genero,barrio_zona,ciudad_origen,estado,nivel,presentes,ausentes)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, id,row.id,identidad.id,grupo.id,periodo.id,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, id,row.id,idIdentidad,grupo.id,periodo.id,
         estudiante,d.nombres,d.apellidos,d.fecha_nacimiento,d.genero,d.barrio_zona,d.ciudad_origen,d.estado,d.nivel,d.presentes,d.ausentes);
       await db.run("UPDATE migracion_staging SET estado = 'conciliado' WHERE id = $1", row.id);
     }

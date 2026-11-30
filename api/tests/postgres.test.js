@@ -137,6 +137,17 @@ describe('Academic operations', () => {
     const contrincantes=await Promise.all([programar(grupoId),programar(adyacente.body.id)]);
     expect(contrincantes.map(r=>r.status).sort()).toEqual([201,409]);
     expect((await programar(paralelo.body.id)).status).toBe(201);
+    const {rows:[lunes]}=await connection.query('SELECT current_date+(8-extract(isodow FROM current_date)::int) AS fecha');
+    const clase=(id,fecha)=>request(app).post('/api/sesiones').set('Authorization',admin)
+      .send({grupoId:id,fecha,horaInicio:'06:00',horaFin:'07:00'});
+    const recurrente=await clase(grupoId,lunes.fecha);
+    expect(recurrente.status).toBe(201);
+    expect((await clase(adyacente.body.id,lunes.fecha)).status).toBe(409);
+    expect((await request(app).patch('/api/sesiones/'+recurrente.body.id+'/cancelar').set('Authorization',admin)
+      .send({motivoCancelacion:'Aula liberada para esta fecha'})).status).toBe(200);
+    expect((await clase(adyacente.body.id,lunes.fecha)).status).toBe(201);
+    const {rows:[otroLunes]}=await connection.query('SELECT $1::date+7 AS fecha',[lunes.fecha]);
+    expect((await clase(adyacente.body.id,otroLunes.fecha)).status).toBe(409);
     const { rows:[ocupacion] }=await connection.query("SELECT id FROM salones WHERE nombre='Aula prueba concurrente'");
     expect(ocupacion.id).toBe(salon.body.id);
     const matricular = (estudianteId, token, extra = {}) => request(app).post('/api/matriculas')
@@ -145,6 +156,20 @@ describe('Academic operations', () => {
     expect(resultados.map(r => r.status).sort()).toEqual([201, 409]);
     const matricula = resultados.find(r => r.status === 201).body;
     expect(resultados.find(r => r.status === 409).body.code).toBe('SIN_CUPOS');
+    const restante=matricula.estudiante_id===mayor.id ? menor : mayor;
+    const accesoRestante=restante.id===mayor.id ? adulto.body.token : acudiente.body.token;
+    const reducir=cupos => request(app).patch('/api/grupos/'+grupoId).set('Authorization',admin).send({cupos});
+    expect((await reducir(2)).status).toBe(200);
+    const [reduccion,nueva]=await Promise.all([reducir(1),matricular(restante.id,accesoRestante)]);
+    expect([reduccion.status,nueva.status]).toEqual(nueva.status===201?[409,201]:[200,409]);
+    const { rows:[capacidad] }=await connection.query(
+      "SELECT g.cupos,count(m.id)::int AS ocupados FROM grupos g LEFT JOIN matriculas m ON m.grupo_id=g.id AND m.estado='activa' WHERE g.id=$1 GROUP BY g.id",[grupoId]);
+    expect(capacidad.ocupados).toBeLessThanOrEqual(capacidad.cupos);
+    if(nueva.status===201) {
+      expect((await request(app).post('/api/matriculas/'+nueva.body.id+'/retirar').set('Authorization',admin)
+        .send({motivoRetiro:'Fin de la prueba de capacidad'})).status).toBe(200);
+      expect((await reducir(1)).status).toBe(200);
+    }
     const fecha = (await connection.query('SELECT current_date-1 AS fecha')).rows[0].fecha;
     const sesion = await request(app).post('/api/sesiones').set('Authorization', admin).send({
       grupoId, fecha, horaInicio: '00:00', horaFin: '00:01'
