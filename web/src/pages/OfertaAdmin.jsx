@@ -18,6 +18,7 @@ export default function OfertaAdmin({ recurso }) {
   const [edicion,setEdicion]=useState(null);
   const [busy,setBusy]=useState(false);
   const [mensaje,setMensaje]=useState('');
+  const [confirmacion,setConfirmacion]=useState('');
   const dialog=useRef(null);
   useEffect(()=>{
     const abort=new AbortController();
@@ -33,6 +34,7 @@ export default function OfertaAdmin({ recurso }) {
     setEdicion({id:row?.id,alternar,activo:Boolean(row?.activo),campos,
       datos:Object.fromEntries(Object.keys(campos).map(k=>[k,row?.[k]??'']))});
     setMensaje('');
+    setConfirmacion('');
     dialog.current.showModal();
   }
   async function guardar(e) {
@@ -44,6 +46,7 @@ export default function OfertaAdmin({ recurso }) {
         method:edicion.id?'PATCH':'POST',
         body:edicion.alternar?{activo:!edicion.activo}:edicion.datos
       });
+      setConfirmacion(recurso==='educadores' && !edicion.id ? 'Cuenta creada y correo de invitación encolado.' : 'Cambios guardados.');
       dialog.current.close();
       setRevision(v=>v+1);
     }catch(err){setMensaje(err.message);}
@@ -51,18 +54,19 @@ export default function OfertaAdmin({ recurso }) {
   }
 
   return <section className="stack">
-    <div className="page-title"><h1>{config.titulo}</h1><button className="btn primary" onClick={()=>abrir()}>Agregar</button></div>
-    <section className="panel">
-      <form className="actions" onSubmit={e=>{e.preventDefault();setPagina(1);setConsulta(buscar.trim());}}>
-        <label className="field">Buscar por nombre<input value={buscar} onChange={e=>setBuscar(e.target.value)} /></label>
+    <header className="page-title"><div><h1>{config.titulo}</h1><p>{recurso==="salones"?"Gestiona los espacios de formación.":"Consulta educadores y envía invitaciones institucionales."}</p></div><div className="actions"><button className="btn primary" onClick={()=>abrir()}>{recurso==="salones"?"Nuevo salón":"Invitar educador"}</button></div></header>
+    {confirmacion && <p role="status">{confirmacion}</p>}
+    <section className="panel table-panel">
+      <form className="table-tools" onSubmit={e=>{e.preventDefault();setPagina(1);setConsulta(buscar.trim());}}>
+        <label className="field">Buscar por nombre<input maxLength={120} value={buscar} onChange={e=>setBuscar(e.target.value)} /></label>
         <button className="btn secondary">Buscar</button>
       </form>
       {error && <div role="alert">{error} <button className="btn secondary" onClick={()=>setRevision(v=>v+1)}>Reintentar</button></div>}
       {!lista && !error && <p role="status">Cargando…</p>}
       {lista?.length===0 && <p>{consulta?'No hay coincidencias.':'No hay registros en esta página.'}</p>}
       {!!lista?.length && <div className="table-scroll"><table>
-        <thead><tr><th scope="col">Nombre</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
-        <tbody>{lista.map(row=><tr key={row.id}><td>{row.nombre}</td><td>{row.activo?'Activo':'Inactivo'}</td>
+        <thead><tr><th scope="col">Nombre</th>{recurso==="educadores" && <><th scope="col">Especialidad</th><th scope="col">Correo</th></>}<th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+        <tbody>{lista.map(row=><tr key={row.id}><th scope="row">{row.nombre}</th>{recurso==="educadores" && <><td>{row.especialidad || "—"}</td><td>{row.correo}</td></>}<td><span className={"pill "+(row.activo?"success":"neutral")}>{row.activo?"Activo":"Inactivo"}</span></td>
           <td className="actions"><button className="btn secondary" onClick={()=>abrir(row)}>Editar</button>
           {recurso==='salones' && <button className="btn secondary" onClick={()=>abrir(row,true)}>{row.activo?'Desactivar':'Activar'}</button>}</td></tr>)}</tbody>
       </table></div>}

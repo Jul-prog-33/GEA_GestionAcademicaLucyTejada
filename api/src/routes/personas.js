@@ -43,7 +43,16 @@ const listas = {
 for (const [ruta, t] of Object.entries(listas)) {
   router.get('/' + ruta, autenticar, admin, asynchronous(async (req, res) => {
     const q = validar(paginacion.extend({ activo: z.enum(['0', '1']).optional() }), req.query);
-    const rows = await db.all(`SELECT ${t.select} FROM ${t.from} WHERE strpos(lower(${t.criteria}),lower($1)) > 0
+    const contexto = ruta === 'estudiantes' ? `, actual.programa_actual, actual.grupo_actual` : '';
+    const matriculaActual = ruta === 'estudiantes' ? `
+      LEFT JOIN LATERAL (
+        SELECT p.nombre AS programa_actual, g.codigo AS grupo_actual
+        FROM matriculas m JOIN grupos g ON g.id = m.grupo_id
+        JOIN programas p ON p.id = g.programa_id JOIN periodos per ON per.id = m.periodo_id
+        WHERE m.estudiante_id = e.id AND m.estado = 'activa' AND per.estado = 'active'
+        ORDER BY per.fecha_inicio DESC, m.id DESC LIMIT 1
+      ) actual ON true` : '';
+    const rows = await db.all(`SELECT ${t.select}${contexto} FROM ${t.from} ${matriculaActual} WHERE strpos(lower(${t.criteria}),lower($1)) > 0
       AND ($2::integer IS NULL OR e.activo = $2) ${t.condicion ?? ''}
       ORDER BY ${t.order} DESC LIMIT $3 OFFSET $4`, q.buscar, q.activo, q.limite, offset(q));
     res.json(rows);

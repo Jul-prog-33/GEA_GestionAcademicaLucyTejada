@@ -49,10 +49,11 @@ export default function Estudiantes({ recurso = 'estudiantes' }) {
         : !rows.length ? <p className="empty">No hay perfiles para esta búsqueda.</p>
         : <div className="table-scroll"><table>
           <thead><tr><th scope="col">Nombre</th><th scope="col">Documento</th><th scope="col">Teléfono</th>
-            <th scope="col">Barrio o zona</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+            {guardians ? <th scope="col">Barrio o zona</th> : <><th scope="col">Programa actual</th><th scope="col">Grupo actual</th></>}<th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
           <tbody>{rows.map(person => <tr key={person.id}>
             <th scope="row">{person.nombres} {person.apellidos}</th>
-            <td>{person.tipo_doc} {person.numero_doc}</td><td>{person.telefono}</td><td>{person.barrio_zona}</td>
+            <td>{person.tipo_doc} {person.numero_doc}</td><td>{person.telefono}</td>
+            {guardians ? <td>{person.barrio_zona}</td> : <><td>{person.programa_actual || "—"}</td><td>{person.grupo_actual || "—"}</td></>}
             <td><span className={person.activo ? 'pill success' : 'pill neutral'}>{person.activo ? 'Activo' : 'Inactivo'}</span></td>
             <td><div className="actions">
               <Link className="btn ghost" to={'/' + recurso + '/' + person.id}>Editar</Link>

@@ -22,7 +22,9 @@ const grupo = z.object({
   cupos: z.coerce.number().int().min(1).max(1000), activo: estadoActivo.optional(), horarios
 });
 const seleccionar = `SELECT g.*, g.codigo AS nombre, g.cupos AS cupo, g.horario_texto AS horario,
-  per.nombre AS periodo, p.nombre AS programa_nombre, u.nombres || ' ' || u.apellidos AS educador_nombre,
+  per.nombre AS periodo, (per.estado = 'active' AND (now() AT TIME ZONE 'America/Bogota')::date
+    BETWEEN per.matricula_inicio AND per.matricula_fin) AS matricula_abierta,
+  p.nombre AS programa_nombre, u.nombres || ' ' || u.apellidos AS educador_nombre,
   (SELECT count(*)::int FROM matriculas m WHERE m.grupo_id = g.id AND m.estado = 'activa') AS ocupados,
   (SELECT count(*)::int FROM matriculas m WHERE m.grupo_id = g.id AND m.estado = 'activa') AS cupos_ocupados,
   COALESCE((SELECT json_agg(json_build_object('dia', h.dia, 'inicio', to_char(h.inicio, 'HH24:MI'),
