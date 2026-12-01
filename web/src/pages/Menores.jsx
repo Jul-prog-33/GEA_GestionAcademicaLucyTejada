@@ -5,7 +5,15 @@ import { useCarga } from '../hooks.js';
 import { Icon } from '../icons.js';
 
 const contact = { nombres: 'Nombres', apellidos: 'Apellidos', telefono: 'Teléfono', direccion: 'Dirección', barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen' };
-const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'Número de documento', fecha_nacimiento: 'Fecha de nacimiento' };
+const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'N?mero de documento', fecha_nacimiento: 'Fecha de nacimiento' };
+const tiposDocumentoMenor = [
+  ['TI', 'TI - Tarjeta de identidad'],
+  ['RC', 'RC - Registro civil'],
+  ['NUIP', 'NUIP - N?mero ?nico de Identificaci?n Personal'],
+  ['PPT', 'PPT - Permiso por Protecci?n Temporal'],
+  ['PEP', 'PEP - Permiso Especial de Permanencia'],
+  ['PAS', 'PAS - Pasaporte']
+];
 
 export default function Menores() {
   const dialog = useRef(null);
@@ -98,8 +106,33 @@ export default function Menores() {
           {error && <p role="alert">{error}</p>}
           {authorize ? <p>{action.person.nombres} {action.person.apellidos}</p> : <div className="form-grid">
             {Object.entries(action.person ? contact : { ...identity, ...contact }).map(([key, label]) => <label key={key}>{label}
-              <input type={key === 'fecha_nacimiento' ? 'date' : key === 'telefono' ? 'tel' : 'text'} required
-                value={action.values[key] ?? ''} onChange={e => setAction({ ...action, values: { ...action.values, [key]: e.target.value } })} />
+              {key === 'tipo_doc' ? (
+                <select required value={action.values.tipo_doc ?? ''} onChange={e => {
+                  const tipo = e.target.value;
+                  const docActual = action.values.numero_doc ?? '';
+                  const docLimpio = tipo === 'PAS' ? docActual : docActual.replace(/\D/g, '').slice(0, 15);
+                  setAction({ ...action, values: { ...action.values, tipo_doc: tipo, numero_doc: docLimpio } });
+                }}>
+                  <option value="">Selecciona</option>
+                  {tiposDocumentoMenor.map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+                </select>
+              ) : (
+                <input
+                  type={key === 'fecha_nacimiento' ? 'date' : key === 'telefono' ? 'tel' : 'text'}
+                  inputMode={key === 'numero_doc' && action.values.tipo_doc !== 'PAS' ? 'numeric' : key === 'telefono' ? 'tel' : undefined}
+                  required
+                  value={action.values[key] ?? ''}
+                  onChange={e => {
+                    let val = e.target.value;
+                    if (key === 'numero_doc') {
+                      val = action.values.tipo_doc === 'PAS' ? val.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) : val.replace(/\D/g, '').slice(0, 15);
+                    } else if (key === 'telefono') {
+                      val = val.replace(/\D/g, '').slice(0, 15);
+                    }
+                    setAction({ ...action, values: { ...action.values, [key]: val } });
+                  }}
+                />
+              )}
             </label>)}
             <label>Género <select required value={action.values.genero ?? ''}
               onChange={e => setAction({ ...action, values: { ...action.values, genero: e.target.value } })}>
