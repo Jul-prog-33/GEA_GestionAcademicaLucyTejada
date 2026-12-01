@@ -48,11 +48,11 @@ export async function ejecutarSeed(conexion = db) {
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
-     ON CONFLICT DO NOTHING`, 'ti@lucytejada.gov.co', claveDemo, 'ti', 'Carlos', 'Mendoza', process.env.NODE_ENV === 'test' ? 1 : 0, process.env.NODE_ENV === 'test' ? protegerMfa(secretoJwt, secretoTI) : null);
+     ON CONFLICT DO NOTHING`, 'ti@lucytejada.gov.co', claveDemo, 'ti', 'Carlos', 'Mendoza', process.env.MFA_SIEMPRE_QR !== '1' ? 1 : 0, process.env.MFA_SIEMPRE_QR !== '1' ? protegerMfa(secretoJwt, secretoTI) : null);
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
-     ON CONFLICT DO NOTHING`, 'admin@lucytejada.gov.co', claveDemo, 'administrativo', 'Laura', 'Gómez', process.env.NODE_ENV === 'test' ? 1 : 0, process.env.NODE_ENV === 'test' ? protegerMfa(secretoJwt, secretoAdmin) : null);
+     ON CONFLICT DO NOTHING`, 'admin@lucytejada.gov.co', claveDemo, 'administrativo', 'Laura', 'Gómez', process.env.MFA_SIEMPRE_QR !== '1' ? 1 : 0, process.env.MFA_SIEMPRE_QR !== '1' ? protegerMfa(secretoJwt, secretoAdmin) : null);
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
