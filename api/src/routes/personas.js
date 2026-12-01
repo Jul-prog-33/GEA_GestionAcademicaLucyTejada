@@ -14,7 +14,7 @@ import { notificarCredencial,revocarCredenciales } from '../services/credenciale
 const router = express.Router();
 const admin = autorizarRoles(ROLES.ADMINISTRATIVO);
 const identidad = z.object({ nombres: textoCorto, apellidos: textoCorto, correo: correoValido });
-const contacto = documento.merge(domicilio);
+const contacto = documento.safeExtend(domicilio.shape);
 const genero = z.enum(['Femenino', 'Masculino', 'No binario', 'Prefiere no decir']);
 export const estudiante = contacto.extend({
   nombres: textoCorto, apellidos: textoCorto, fecha_nacimiento: fechaIso, genero,
@@ -90,7 +90,7 @@ router.patch('/educadores/:id', autenticar, admin, asynchronous(async (req, res)
 }));
 
 router.post('/acudientes', autenticar, admin, asynchronous(async (req, res) => {
-  const d = validar(contacto.merge(identidad).extend({ fecha_nacimiento: fechaIso }), req.body);
+  const d = validar(contacto.safeExtend(identidad.shape).safeExtend({ fecha_nacimiento: fechaIso }), req.body);
   if (calcularEdad(d.fecha_nacimiento) < 18) throw new AppError(400, 'El acudiente debe ser mayor de edad');
   const registro = await db.transaction(async () => {
     const usuarioId = await cuentaAsistida(d, 'acudiente');

@@ -17,7 +17,7 @@ const router = express.Router();
 const correoSchema = z.object({ correo: correoValido });
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const claveAcceso = z.string().min(1).refine(value => Buffer.byteLength(value) <= 72);
-const perfil = documento.merge(domicilio).extend({
+const perfil = documento.safeExtend(domicilio.shape).safeExtend({
   correo: correoValido, clave: claveValida, nombres: textoCorto, apellidos: textoCorto,
   fecha_nacimiento: fechaIso, version: textoCorto, aceptaPrivacidad: z.literal(true),
   rol: z.enum(['estudiante', 'acudiente']),
