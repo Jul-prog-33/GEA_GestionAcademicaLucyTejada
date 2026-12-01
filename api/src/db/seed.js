@@ -48,11 +48,11 @@ export async function ejecutarSeed(conexion = db) {
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
-     ON CONFLICT DO NOTHING`, 'ti@lucytejada.gov.co', claveDemo, 'ti', 'Carlos', 'Mendoza', 1, protegerMfa(secretoJwt, secretoTI));
+     ON CONFLICT DO NOTHING`, 'ti@lucytejada.gov.co', claveDemo, 'ti', 'Carlos', 'Mendoza', 0, null);
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
-     ON CONFLICT DO NOTHING`, 'admin@lucytejada.gov.co', claveDemo, 'administrativo', 'Laura', 'Gómez', 1, protegerMfa(secretoJwt, secretoAdmin));
+     ON CONFLICT DO NOTHING`, 'admin@lucytejada.gov.co', claveDemo, 'administrativo', 'Laura', 'Gómez', 0, null);
     await conexion.run(`
       INSERT INTO usuarios (correo, password_hash, rol, nombres, apellidos, activo, debe_cambiar_clave, mfa_habilitado, mfa_secreto, verificado_en)
       VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7, now())
