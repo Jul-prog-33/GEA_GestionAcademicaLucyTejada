@@ -33,7 +33,7 @@ function auditoria(req, accion, user, resultado = 'EXITO') {
 }
 
 async function desafioMfa(req, usuario) {
-  if (usuario.mfa_habilitado && usuario.mfa_secreto) {
+  if (process.env.MFA_SIEMPRE_QR !== '1' && usuario.mfa_habilitado && usuario.mfa_secreto) {
     const mfaToken = await crearCredencial(usuario.id, 'mfa', 5, usuario.mfa_secreto);
     return { mfaRequerido: true, mfaToken };
   }
