@@ -80,7 +80,9 @@ async function crear(req,res,formato,filtros,tipo) {
     await auditarGestion(req, 'REPORTE_SOLICITADO', 'reporte', row.id, { formato });
     return row;
   });
-  res.location('/api/reportes/trabajos/' + job.id).status(202).json(job);
+  await drenarPendientes(req);
+  const actual = await db.one(`SELECT ${campos} FROM reportes_jobs WHERE id = $1`, job.id) ?? job;
+  res.location('/api/reportes/trabajos/' + actual.id).status(actual.estado === 'listo' ? 201 : 202).json(actual);
 }
 
 router.post('/trabajos', asynchronous(async (req, res) => {
@@ -94,6 +96,7 @@ router.post('/exportar/:formato', asynchronous(async (req, res) => {
 }));
 
 router.get('/trabajos', asynchronous(async (req, res) => {
+  await drenarPendientes(req);
   const q = validar(paginacion, req.query);
   res.json(await db.all(`SELECT ${campos} FROM reportes_jobs WHERE solicitante_id = $1 AND rol_solicitante=$4 AND ($4<>'direccion' OR tipo='agregado')
       AND ($4<>'educador' OR EXISTS (SELECT 1 FROM grupos g WHERE g.id=alcance_grupo AND g.educador_id=$1))
