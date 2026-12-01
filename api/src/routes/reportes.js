@@ -6,7 +6,7 @@ import { asynchronous } from '../middleware/asynchronous.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
 import { AppError } from '../errors.js';
-import { consultarDatosReporte } from '../services/reportesExport.js';
+import { consultarDatosReporte, generarCSV, generarXLSX, generarPDF } from '../services/reportesExport.js';
 import { filtrosAcademicos } from '../services/filtrosAcademicos.js';
 import { formatosReporte, tiposReporte } from '../services/formatosReporte.js';
 import { auditarGestion, offset, paginacion } from '../services/gestion.js';
@@ -51,6 +51,20 @@ router.get('/', asynchronous(async (req,res) => {
   const acceso=await scope(req,tipo,filtros);
   res.json(await consultarDatosReporte(db,filtros,acceso.tipo));
 }));
+
+async function renderDirecto(formato, datos) {
+  const formatos = {
+    csv: () => generarCSV(datos.filas, datos.tipo),
+    xlsx: () => generarXLSX(datos),
+    pdf: () => generarPDF(datos)
+  };
+  return Buffer.from(await formatos[formato]());
+}
+
+async function drenarPendientes(req) {
+  if (process.env.NODE_ENV === 'test' || process.env.REPORTING_DATABASE_URL) return;
+  while (await procesarReporte(db, renderDirecto)) {}
+}
 
 async function crear(req,res,formato,filtros,tipo) {
   const acceso=await scope(req,tipo,filtros);
