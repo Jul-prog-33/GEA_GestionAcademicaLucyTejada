@@ -38,7 +38,21 @@ export default function Registro({ modoInicial = "registro" }) {
   }, [modo]);
 
   const cambiar = (campo, valor) => {
-    setForm(anterior => ({ ...anterior, [campo]: valor }));
+    setForm(anterior => {
+      let limpio = valor;
+      if (campo === 'numero_doc') {
+        limpio = anterior.tipo_doc === 'PAS'
+          ? valor.replace(/[^A-Za-z0-9]/g, '').slice(0, 20)
+          : valor.replace(/\D/g, '').slice(0, 15);
+      } else if (campo === 'telefono') {
+        limpio = valor.replace(/\D/g, '').slice(0, 15);
+      }
+      const siguiente = { ...anterior, [campo]: limpio };
+      if (campo === 'tipo_doc' && limpio !== 'PAS' && anterior.numero_doc) {
+        siguiente.numero_doc = anterior.numero_doc.replace(/\D/g, '').slice(0, 15);
+      }
+      return siguiente;
+    });
     setErroresCampo(anterior => {
       if (!anterior[campo]) return anterior;
       const copia = { ...anterior };
@@ -104,7 +118,6 @@ export default function Registro({ modoInicial = "registro" }) {
     <main className={"auth-form acceso-form" + (modo === "registro" ? " registro-form" : "")} id="contenido">
       <form className="form-grid" onSubmit={enviar}>
         <h1>{titulos[modo]}</h1>
-        {["registro", "restablecer", "invitacion"].includes(modo) && <p>{passwordHint}</p>}
         {error && <p role="alert" className="aviso aviso-error">{error}</p>}
         {mensaje && <p role="status" className="aviso aviso-exito">{mensaje}</p>}
         {modo === 'registro' && <>
@@ -137,7 +150,16 @@ export default function Registro({ modoInicial = "registro" }) {
                 onChange={e => cambiar(campo, e.target.value)}
               />
             )}
-            {erroresCampo[campo] && <small role="alert" style={{ color: '#b42318', display: 'block', marginTop: '0.25rem', fontWeight: 500 }}>{erroresCampo[campo]}</small>}
+            {campo === 'clave' && !erroresCampo.clave && (
+              <small style={{ color: '#475467', display: 'block', marginTop: '0.35rem', fontSize: '0.85rem' }}>
+                {passwordHint}
+              </small>
+            )}
+            {erroresCampo[campo] && (
+              <small role="alert" style={{ color: '#b42318', display: 'block', marginTop: '0.35rem', fontWeight: 600, fontSize: '0.88rem' }}>
+                {erroresCampo[campo]}
+              </small>
+            )}
           </div>
         ))}
         {modo === 'registro' && <>

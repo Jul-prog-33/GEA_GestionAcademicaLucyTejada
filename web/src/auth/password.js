@@ -1,4 +1,4 @@
-export const passwordHint = 'Usa al menos 8 caracteres, una mayúscula, un número y un símbolo. El máximo es 72 bytes.';
+export const passwordHint = 'Usa al menos 8 caracteres, una may\u00fascula, un n\u00famero y un s\u00edmbolo.';
 
 export function validPassword(value) {
   return typeof value === 'string' && value.length >= 8 && new TextEncoder().encode(value).length <= 72 &&
