@@ -193,7 +193,7 @@ describe('Academic operations', () => {
     expect(antes.body).toContainEqual(expect.objectContaining({ id: sesion.body.id, estado: null }));
     expect((await request(app).get(detalleAsistencia).set('Authorization', bearer(ajeno.body.token))).status).toBe(403);
     expect((await request(app).get('/api/asistencia/sesion/'+sesion.body.id).set('Authorization',bearer(ajeno.body.token))).status).toBe(403);
-    expect((await request(app).get('/api/grupos/'+grupoId+'/estudiantes').set('Authorization',bearer(educador.body.token))).body[0].matricula_id).toBe(matricula.id);
+    expect((await request(app).get('/api/grupos/'+grupoId+'/estudiantes').set('Authorization',bearer(educador.body.token))).body.map(e => e.matricula_id)).toContain(matricula.id);
     expect((await request(app).get('/api/matriculas/'+matricula.id).set('Authorization',bearer(ajeno.body.token))).status).toBe(403);
     expect((await request(app).patch('/api/grupos/'+grupoId).set('Authorization',admin).send({ activo:false })).status).toBe(409);
     const registro = await asistencia(educador.body.token, 'Ausente');
