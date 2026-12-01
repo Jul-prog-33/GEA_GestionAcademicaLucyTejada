@@ -59,7 +59,25 @@ export function validar(schema, value) {
     const mensaje = detalles.length ? `Revise los campos enviados. ${detalles.join(' \u00b7 ')}` : 'Revise los campos enviados';
     throw new AppError(400, mensaje, 'INVALID_INPUT');
   }
-  return result.data;
+  const data = result.data;
+  if (data && typeof data === 'object' && typeof data.tipo_doc === 'string' && typeof data.numero_doc === 'string') {
+    if (data.tipo_doc === 'PAS') {
+      if (!/^[A-Za-z0-9]{5,20}$/.test(data.numero_doc)) {
+        throw new AppError(
+          400,
+          'Revise los campos enviados. N\u00famero de documento: El pasaporte debe contener entre 5 y 20 caracteres alfanum\u00e9ricos sin espacios',
+          'INVALID_INPUT'
+        );
+      }
+    } else if (!/^\d{6,15}$/.test(data.numero_doc)) {
+      throw new AppError(
+        400,
+        'Revise los campos enviados. N\u00famero de documento: Debe contener solo n\u00fameros (entre 6 y 15 d\u00edgitos), sin letras ni espacios',
+        'INVALID_INPUT'
+      );
+    }
+  }
+  return data;
 }
 
 export const correoValido = z.string().trim().toLowerCase().max(254).email();
@@ -69,14 +87,7 @@ export const claveValida = z.string().min(8).refine(value => Buffer.byteLength(v
 export const documento = z.object({
   tipo_doc: z.string().trim().min(1, 'Seleccione un tipo de documento').max(12).transform(value => value.toUpperCase()),
   numero_doc: z.string().trim().min(5, 'Debe tener al menos 5 caracteres').max(20, 'M\u00e1ximo 20 caracteres')
-}).superRefine((val, ctx) => {
-  if (val.tipo_doc === 'PAS') {
-    if (!/^[A-Za-z0-9]{5,20}$/.test(val.numero_doc)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['numero_doc'],
-        message: 'El pasaporte debe contener entre 5 y 20 caracteres alfanum\u00e9ricos sin espacios'
-      });
+});
     }
   } else if (!/^\d{6,15}$/.test(val.numero_doc)) {
     ctx.addIssue({
