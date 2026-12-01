@@ -62,17 +62,17 @@ export function validar(schema, value) {
   const data = result.data;
   if (data && typeof data === 'object' && typeof data.tipo_doc === 'string' && typeof data.numero_doc === 'string') {
     if (data.tipo_doc === 'PAS') {
-      if (!/^[A-Za-z0-9]{5,20}$/.test(data.numero_doc)) {
+      if (!/^[A-Za-z0-9-]{5,20}$/.test(data.numero_doc)) {
         throw new AppError(
           400,
           'Revise los campos enviados. N\u00famero de documento: El pasaporte debe contener entre 5 y 20 caracteres alfanum\u00e9ricos sin espacios',
           'INVALID_INPUT'
         );
       }
-    } else if (!/^\d{6,15}$/.test(data.numero_doc)) {
+    } else if (!/^(?=.*\d)[A-Za-z0-9-]{5,20}$/.test(data.numero_doc)) {
       throw new AppError(
         400,
-        'Revise los campos enviados. N\u00famero de documento: Debe contener solo n\u00fameros (entre 6 y 15 d\u00edgitos), sin letras ni espacios',
+        'Revise los campos enviados. N\u00famero de documento: Debe contener n\u00fameros (entre 5 y 20 caracteres), sin palabras ni espacios',
         'INVALID_INPUT'
       );
     }
