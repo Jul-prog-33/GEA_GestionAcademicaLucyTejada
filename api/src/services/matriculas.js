@@ -79,6 +79,18 @@ export class MatriculaService {
       if (!mat) throw new AppError(404, 'Matrícula no encontrada');
 
       const estudiante = await this.db.one('SELECT * FROM estudiantes WHERE id = $1', mat.estudiante_id);
+      if (actor.rol === ROLES.ESTUDIANTE && estudiante.usuario_id !== actor.id) {
+        throw new AppError(403, 'No tiene permiso para retirar la matr?cula de otro estudiante');
+      }
+      if (actor.rol === ROLES.ACUDIENTE) {
+        const esSuMenor = await this.db.one(
+          'SELECT 1 FROM acudientes WHERE id = $1 AND usuario_id = $2 AND activo = 1',
+          estudiante.acudiente_id, actor.id
+        );
+        if (!esSuMenor) {
+          throw new AppError(403, 'No tiene permiso para retirar la matr?cula de un estudiante que no representa');
+        }
+      }
       const correoDestino = await resolverCorreoResponsable(estudiante, this.db);
 
       return await this.repo.cambiarEstadoMatricula({

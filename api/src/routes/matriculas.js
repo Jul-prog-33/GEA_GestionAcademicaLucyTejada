@@ -44,7 +44,7 @@ router.post('/', autenticar, autorizarRoles(ROLES.ESTUDIANTE, ROLES.ACUDIENTE, R
   }
 }));
 
-router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO), asynchronous(async (req, res, next) => {
+router.post('/:id/retirar', autenticar, autorizarRoles(ROLES.ADMINISTRATIVO, ROLES.ESTUDIANTE, ROLES.ACUDIENTE), asynchronous(async (req, res, next) => {
   try {
     const { motivoRetiro } = validar(z.object({ motivoRetiro: textoCorto }), req.body);
     const matricula = await matriculaService.retirar({

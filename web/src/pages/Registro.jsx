@@ -24,6 +24,7 @@ export default function Registro({ modoInicial = "registro" }) {
   const [politica, setPolitica] = useState(null);
   const [modo, setModo] = useState(modoInicial);
   const [error, setError] = useState('');
+  const [erroresCampo, setErroresCampo] = useState({});
   const [mensaje, setMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -36,10 +37,19 @@ export default function Registro({ modoInicial = "registro" }) {
     return () => controller.abort();
   }, [modo]);
 
-  const cambiar = (campo, valor) => setForm(anterior => ({ ...anterior, [campo]: valor }));
+  const cambiar = (campo, valor) => {
+    setForm(anterior => ({ ...anterior, [campo]: valor }));
+    setErroresCampo(anterior => {
+      if (!anterior[campo]) return anterior;
+      const copia = { ...anterior };
+      delete copia[campo];
+      return copia;
+    });
+  };
   const ver = (modo) => {
     setModo(modo);
     setError('');
+    setErroresCampo({});
     setMensaje('');
     setForm(anterior => ({ ...anterior, clave: '', confirmar: '', token: '' }));
   };
@@ -80,6 +90,7 @@ export default function Registro({ modoInicial = "registro" }) {
       }
     } catch (err) {
       setError(err.message);
+      document.querySelector('.registro-form')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     } finally {
       setEnviando(false);
     }
@@ -115,8 +126,18 @@ export default function Registro({ modoInicial = "registro" }) {
                 ))}
               </select>
             ) : (
-              <input id={'r-' + campo} type={tipo} required autoComplete={tipo === "password" ? "new-password" : undefined} value={form[campo] ?? ''} onChange={e => cambiar(campo, e.target.value)} />
+              <input
+                id={'r-' + campo}
+                type={tipo}
+                required
+                inputMode={campo === 'numero_doc' && form.tipo_doc !== 'PAS' ? 'numeric' : campo === 'telefono' ? 'tel' : undefined}
+                placeholder={campo === 'numero_doc' ? (form.tipo_doc === 'PAS' ? 'Ej. AB123456' : 'Ej. 1088300400 (solo n\u00fameros)') : undefined}
+                autoComplete={tipo === "password" ? "new-password" : undefined}
+                value={form[campo] ?? ''}
+                onChange={e => cambiar(campo, e.target.value)}
+              />
             )}
+            {erroresCampo[campo] && <small role="alert" style={{ color: '#b42318', display: 'block', marginTop: '0.25rem', fontWeight: 500 }}>{erroresCampo[campo]}</small>}
           </div>
         ))}
         {modo === 'registro' && <>

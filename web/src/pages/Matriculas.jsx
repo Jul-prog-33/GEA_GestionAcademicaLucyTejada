@@ -172,15 +172,16 @@ export default function Matriculas() {
       {periods.error && <p role="alert">{periods.error}</p>}{programs.error && <p role="alert">{programs.error}</p>}
       <Results result={enrollments}>{rows => <div className="table-scroll"><table>
         <thead><tr><th scope="col">Estudiante</th><th scope="col">Programa y grupo</th><th scope="col">Periodo</th>
-          <th scope="col">Estado</th><th scope="col">{administrative ? 'Acciones' : 'Salón y horario'}</th></tr></thead>
+          <th scope="col">Estado</th>{!administrative && <th scope="col">Sal\u00f3n y horario</th>}<th scope="col">Acciones</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{name(row)}</th>
           <td>{row.programa_nombre} · {row.grupo_codigo}</td><td>{row.periodo_nombre}</td>
           <td><span className={'pill ' + (row.estado === 'activa' ? 'success' : 'neutral')}>{states[row.estado]}</span></td>
-          <td>{administrative ? row.estado === 'activa' ?
-            <button className="btn danger" onClick={() => show({ type: 'withdraw', row })}>Retirar</button> :
-            row.estado === 'perdida_cupo' ? <button className="btn secondary"
+          {!administrative && <td>{[row.salon, row.horario_texto].filter(Boolean).join(' ? ') || '?'}</td>}
+          <td>{row.estado === 'activa' ?
+            <button className="btn danger" onClick={() => show({ type: 'withdraw', row })}>{administrative ? 'Retirar' : 'Darse de baja'}</button> :
+            administrative && row.estado === 'perdida_cupo' ? <button className="btn secondary"
               onClick={() => show({ type: 'create', student: { ...row, id: row.estudiante_id }, needsException: true })}>
-              Registrar excepción</button> : '—' : [row.salon, row.horario_texto].filter(Boolean).join(' · ')}</td>
+              Registrar excepci\u00f3n</button> : '?'}</td>
         </tr>)}</tbody>
       </table></div>}</Results>
       <Pagination page={page} change={setPage} result={enrollments} />
@@ -201,7 +202,7 @@ function EnrollmentForm({ action, administrative, guardian, busy, error, close, 
   const withdrawing = action.type === 'withdraw';
   const [needsException, setNeedsException] = useState(Boolean(action.needsException));
   return <form onSubmit={e => save(e, { student, group, reason, exception: needsException ? exception : '' })}>
-    <header className="modal-header"><h2 id="enrollment-dialog">{withdrawing ? 'Confirmar retiro' : 'Confirmar matrícula'}</h2></header>
+    <header className="modal-header"><h2 id="enrollment-dialog">{withdrawing ? (administrative ? 'Confirmar retiro' : 'Confirmar baja del curso') : 'Confirmar matr\u00edcula'}</h2></header>
     <div className="modal-body">
       {error && <p role="alert">{error}</p>}
       {!administrative && error && /privacidad|tratamiento de datos/i.test(error) &&
@@ -211,7 +212,7 @@ function EnrollmentForm({ action, administrative, guardian, busy, error, close, 
         </div>}
       {withdrawing ? <>
         <p>{name(action.row)} · {action.row.programa_nombre} · {action.row.grupo_codigo}</p>
-        <label>Motivo de retiro<textarea required maxLength={120} value={reason} onChange={e => setReason(e.target.value)} /></label>
+        <label>{administrative ? 'Motivo de retiro' : 'Motivo para darse de baja'}<textarea required maxLength={120} placeholder="Indique brevemente el motivo" value={reason} onChange={e => setReason(e.target.value)} /></label>
       </> : <>
         {administrative && !action.student ? <EntityPicker path="/estudiantes" label="Estudiante" selected={student}
           select={setStudent} format={person => name(person) + ' · ' + person.numero_doc} /> :
@@ -231,7 +232,7 @@ function EnrollmentForm({ action, administrative, guardian, busy, error, close, 
       <button type="button" className="btn secondary" disabled={busy} onClick={close}>Cancelar</button>
       <button className={'btn ' + (withdrawing ? 'danger' : 'primary')} disabled={busy || (withdrawing
         ? !reason.trim() : !student || !group || group.matricula_abierta === false || group.cupos_ocupados >= group.cupos || (needsException && !exception.trim()))}>
-        {busy ? 'Guardando…' : withdrawing ? 'Registrar retiro' : 'Confirmar matrícula'}</button>
+        {busy ? 'Guardando\u2026' : withdrawing ? (administrative ? 'Registrar retiro' : 'Confirmar baja') : 'Confirmar matr\u00edcula'}</button>
     </footer>
   </form>;
 }

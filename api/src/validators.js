@@ -32,10 +32,32 @@ export function ahoraLocal(fecha = new Date()) {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}`;
 }
 
+const nombresCampos = {
+  nombres: 'Nombres',
+  apellidos: 'Apellidos',
+  tipo_doc: 'Tipo de documento',
+  numero_doc: 'N\u00famero de documento',
+  fecha_nacimiento: 'Fecha de nacimiento',
+  genero: 'G\u00e9nero',
+  telefono: 'Tel\u00e9fono',
+  direccion: 'Direcci\u00f3n',
+  barrio_zona: 'Barrio o zona',
+  ciudad_origen: 'Ciudad de origen',
+  correo: 'Correo electr\u00f3nico',
+  clave: 'Contrase\u00f1a',
+  motivoRetiro: 'Motivo de retiro'
+};
+
 export function validar(schema, value) {
   const result = schema.safeParse(value);
   if (!result.success) {
-    throw new AppError(400, 'Revise los campos enviados', 'INVALID_INPUT');
+    const detalles = result.error.issues.map(issue => {
+      const campo = issue.path[0];
+      const etiqueta = nombresCampos[campo] || campo;
+      return etiqueta ? `${etiqueta}: ${issue.message}` : issue.message;
+    });
+    const mensaje = detalles.length ? `Revise los campos enviados. ${detalles.join(' \u00b7 ')}` : 'Revise los campos enviados';
+    throw new AppError(400, mensaje, 'INVALID_INPUT');
   }
   return result.data;
 }
@@ -45,11 +67,27 @@ export const textoCorto = z.string().trim().min(1).max(120);
 export const claveValida = z.string().min(8).refine(value => Buffer.byteLength(value) <= 72)
   .regex(/[A-Z]/).regex(/[0-9]/).regex(/[^A-Za-z0-9]/);
 export const documento = z.object({
-  tipo_doc: z.string().trim().min(1).max(12).transform(value => value.toUpperCase()),
-  numero_doc: z.string().trim().min(1).max(32)
+  tipo_doc: z.string().trim().min(1, 'Seleccione un tipo de documento').max(12).transform(value => value.toUpperCase()),
+  numero_doc: z.string().trim().min(5, 'Debe tener al menos 5 caracteres').max(20, 'M\u00e1ximo 20 caracteres')
+}).superRefine((val, ctx) => {
+  if (val.tipo_doc === 'PAS') {
+    if (!/^[A-Za-z0-9]{5,20}$/.test(val.numero_doc)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['numero_doc'],
+        message: 'El pasaporte debe contener entre 5 y 20 caracteres alfanum\u00e9ricos sin espacios'
+      });
+    }
+  } else if (!/^\d{6,15}$/.test(val.numero_doc)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['numero_doc'],
+      message: 'Debe contener solo n\u00fameros (entre 6 y 15 d\u00edgitos), sin letras ni espacios'
+    });
+  }
 });
 export const domicilio = z.object({
-  telefono: z.string().trim().min(1).max(30),
+  telefono: z.string().trim().regex(/^\d{7,15}$/, 'Debe contener solo n\u00fameros (entre 7 y 15 d\u00edgitos)'),
   direccion: textoCorto,
   barrio_zona: textoCorto,
   ciudad_origen: textoCorto
