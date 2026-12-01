@@ -12,6 +12,7 @@ import { formatosReporte, tiposReporte } from '../services/formatosReporte.js';
 import { auditarGestion, offset, paginacion } from '../services/gestion.js';
 import { exigirGrupo } from './grupos.js';
 import { idNumero, validar } from '../validators.js';
+import { procesarReporte } from '../jobs/reportingWorker.js';
 
 const router = express.Router();
 const campos = 'id, tipo, formato, filtros, estado, creado_en, actualizado_en, error';
