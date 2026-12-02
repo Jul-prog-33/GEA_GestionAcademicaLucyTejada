@@ -51,6 +51,6 @@ export async function validarAgenda(grupo,periodo,horarios) {
     await validarOcupacion({ salonId:grupo.salon_id,grupoId:grupo.id ?? null,
       desde:periodo.fecha_inicio,hasta:periodo.fecha_fin,...h,recurrente:true });
   }
-  const sesiones = grupo.id ? await db.all("SELECT * FROM sesiones WHERE grupo_id=$1 AND estado<>'cancelada' ORDER BY id",grupo.id) : [];
+  const sesiones = grupo.id ? await db.all("SELECT * FROM sesiones WHERE grupo_id=$1 AND estado<>'cancelada' AND (NOT automatico OR fecha_recurrencia IS NOT NULL) ORDER BY id",grupo.id) : [];
   for (const s of sesiones) await validarSesion(grupo,periodo,s.fecha,s.hora_inicio,s.hora_fin,s.id);
 }
