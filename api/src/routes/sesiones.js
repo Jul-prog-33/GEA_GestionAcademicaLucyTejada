@@ -36,6 +36,10 @@ router.post('/', autenticar, gestor, asynchronous(async (req, res) => {
   const row = await db.transaction(async () => {
     await bloquearOcupacion();
     const { grupo, periodo } = await grupoEditable(req, grupoId, programacion);
+    const existente = await db.one(`SELECT * FROM sesiones WHERE grupo_id=$1 AND fecha=$2
+      AND hora_inicio=$3 AND hora_fin=$4 AND estado='programada' FOR UPDATE`,
+    grupoId,d.fecha,d.horaInicio,d.horaFin);
+    if (existente?.automatico) return { ...existente, yaProgramada: true };
     await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin);
     if (await db.one(`SELECT id FROM sesiones WHERE grupo_id=$1 AND fecha=$2 AND estado<>'cancelada'
       AND hora_inicio < $4 AND hora_fin > $3 LIMIT 1`, grupoId,d.fecha,d.horaInicio,d.horaFin)) {

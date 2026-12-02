@@ -64,7 +64,9 @@ function Tracking({ groupId }) {
     setBusy(true);
     try {
       const result = await apiFetch(path, { method, body });
-      setNotice(confirmation);
+      setNotice(result?.yaProgramada
+        ? 'Esta clase ya estaba creada desde el horario semanal; no se generó un duplicado.'
+        : confirmation);
       if (!keepOpen) dialog.current.close();
       if (action.kind === 'observation') {
         setObservationPage(1);
