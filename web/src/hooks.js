@@ -9,13 +9,15 @@ export function useCarga(cargar, deps = []) {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let vigente = true;
     setEstado((e) => ({ ...e, cargando: true, error: null }));
-    cargar()
+    cargar(controller.signal)
       .then((datos) => vigente && setEstado({ datos, error: null, cargando: false }))
       .catch((error) => vigente && setEstado({ datos: null, error: error.message, cargando: false }));
     return () => {
       vigente = false;
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);

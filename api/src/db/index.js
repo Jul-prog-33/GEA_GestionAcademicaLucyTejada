@@ -1,47 +1,68 @@
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import pg from 'pg';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
+const { Pool, types } = pg;
+types.setTypeParser(1082, (date) => date);
 
-export function crearConexion(dbPath = process.env.DB_PATH || path.join(__dirname, '../../gea.sqlite')) {
-  const db = new DatabaseSync(dbPath);
-
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA busy_timeout = 5000;');
-
-  // Compatibilidad con la API de better-sqlite3 usada en los servicios y repositorios
-  db.pragma = (str) => db.exec(`PRAGMA ${str};`);
-
-  db.transaction = (fn) => {
-    const ejecutar = (modo = 'DEFERRED') => {
-      db.exec(`BEGIN ${modo}`);
-      try {
-        const res = fn();
-        db.exec('COMMIT');
-        return res;
-      } catch (err) {
-        if (db.isTransaction) {
-          db.exec('ROLLBACK');
-        }
-        throw err;
-      }
-    };
-
-    const wrapper = () => ejecutar('DEFERRED');
-    wrapper.immediate = () => ejecutar('IMMEDIATE');
-    wrapper.deferred = () => ejecutar('DEFERRED');
-    wrapper.exclusive = () => ejecutar('EXCLUSIVE');
-    return wrapper;
-  };
-
-  const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
-  db.exec(schema);
-
-  return db;
+export function crearConexion(connectionString = process.env.DATABASE_URL) {
+  if (!connectionString) throw new Error('DATABASE_URL is required');
+  return new Pool({
+    connectionString,
+    max: 10,
+    connectionTimeoutMillis: 3000,
+    statement_timeout: 15000,
+    idle_in_transaction_session_timeout: 15000,
+    options: '-c timezone=America/Bogota'
+  });
 }
 
-export const db = crearConexion();
+const context = new AsyncLocalStorage();
+
+export function conConexion(connection, operation) {
+  return context.run({ connection, transaction: false }, operation);
+}
+
+export const db = {
+  query(sql, params) {
+    const ctx = context.getStore();
+    if (!ctx) throw new Error('Database connection context is missing');
+    return ctx.connection.query(sql, params);
+  },
+
+  async one(sql, ...params) {
+    return (await this.query(sql, params)).rows[0];
+  },
+
+  async all(sql, ...params) {
+    return (await this.query(sql, params)).rows;
+  },
+
+  async run(sql, ...params) {
+    return this.query(sql, params);
+  },
+
+  async transaction(operation) {
+    const ctx = context.getStore();
+    if (!ctx) throw new Error('Database connection context is missing');
+    if (ctx.transaction) return operation();
+
+    const client = await ctx.connection.connect();
+    let releaseError;
+    try {
+      await client.query('BEGIN');
+      const result = await context.run({ connection: client, transaction: true }, operation);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        releaseError = rollbackError;
+        throw new AggregateError([error, rollbackError], 'Transaction rollback failed');
+      }
+      throw error;
+    } finally {
+      client.release(releaseError);
+    }
+  }
+};

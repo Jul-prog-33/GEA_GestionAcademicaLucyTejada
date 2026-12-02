@@ -1,0 +1,45 @@
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  migrate:
+    environment:
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?Set WORKER_DB_PASSWORD}
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gea:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/gea
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD}
+      REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:?Set REPORTING_DB_PASSWORD}
+  api:
+    environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:?Set OUTBOX_ENCRYPTION_KEY}
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD}@db:5432/gea
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  worker:
+    environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:?Set OUTBOX_ENCRYPTION_KEY}
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gea_worker:${WORKER_DB_PASSWORD:?Set WORKER_DB_PASSWORD}@db:5432/gea
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+  reporting:
+    environment:
+      NODE_ENV: production
+      REPORTING_DATABASE_URL: postgresql://gea_reporter:${REPORTING_DB_PASSWORD:?Set REPORTING_DB_PASSWORD}@db:5432/gea
+  mailpit:
+    profiles: ["development"]
+  seed:
+    environment:
+      NODE_ENV: production
+  backup:
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  nginx:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./infra/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_DIR:?Set TLS_DIR}:/etc/nginx/tls:ro

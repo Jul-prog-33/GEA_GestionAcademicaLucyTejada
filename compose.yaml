@@ -1,0 +1,129 @@
+services:
+  db:
+    networks: [backend]
+    restart: unless-stopped
+    image: postgres:17
+    environment:
+      POSTGRES_DB: gea
+      POSTGRES_USER: gea
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gea_local_demo}
+      TZ: America/Bogota
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gea -d gea"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  migrate:
+    networks: [backend]
+    build: .
+    command: ["sh", "-c", "npm run migrate -w api && node api/src/db/provision-roles.js"]
+    restart: "no"
+    environment:
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-gea_worker_demo}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:-gea_runtime_demo}
+      REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:-gea_reporting_demo}
+      DATABASE_URL: postgresql://gea:${POSTGRES_PASSWORD:-gea_local_demo}@db:5432/gea
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    networks: [backend]
+    build: .
+    restart: unless-stopped
+    environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:-local-demo-outbox-key-only-for-development}
+      DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:-gea_runtime_demo}@db:5432/gea
+      TRUST_PROXY: "1"
+      JWT_SECRET: ${JWT_SECRET:-local-demo-only-change-this-key-12345678}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  worker:
+    networks: [backend, edge]
+    build: .
+    restart: unless-stopped
+    command: ["node", "api/src/worker.js"]
+    stop_grace_period: 50s
+    environment:
+      OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:-local-demo-outbox-key-only-for-development}
+      DATABASE_URL: postgresql://gea_worker:${WORKER_DB_PASSWORD:-gea_worker_demo}@db:5432/gea
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@gea.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-false}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  reporting:
+    networks: [backend]
+    build: .
+    restart: unless-stopped
+    command: ["node", "api/src/reporting.js"]
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 50s
+    environment:
+      REPORTING_DATABASE_URL: postgresql://gea_reporter:${REPORTING_DB_PASSWORD:-gea_reporting_demo}@db:5432/gea
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  mailpit:
+    networks: [backend, edge]
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+  seed:
+    networks: [backend]
+    profiles: ["demo"]
+    build: .
+    command: ["npm", "run", "seed", "-w", "api"]
+    environment:
+      DATABASE_URL: postgresql://gea_runtime:${RUNTIME_DB_PASSWORD:-gea_runtime_demo}@db:5432/gea
+      JWT_SECRET: ${JWT_SECRET:-local-demo-only-change-this-key-12345678}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  backup:
+    networks: [backend]
+    image: postgres:17
+    restart: unless-stopped
+    command: ["/bin/sh", "/scripts/backup.sh", "--daily"]
+    environment:
+      PGHOST: db
+      PGUSER: gea
+      PGDATABASE: gea
+      PGPASSWORD: ${POSTGRES_PASSWORD:-gea_local_demo}
+    volumes:
+      - backups:/backups
+      - ./infra/backup:/scripts:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  nginx:
+    networks: [backend, edge]
+    restart: unless-stopped
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:${GEA_PORT:-8080}:80"
+    volumes:
+      - ./infra/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pgdata:
+  backups:
+networks:
+  backend:
+    internal: true
+  edge:

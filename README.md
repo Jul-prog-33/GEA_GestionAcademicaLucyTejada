@@ -1,157 +1,96 @@
-# GEA — Plataforma Web de Gestión de Educación Artística (Centro Cultural Lucy Tejada)
+# GEA · Gestión Académica Lucy Tejada
 
-Prototipo funcional académico (**Ingeniería de Software III, UTP**) enfocado en la gestión académica integral de los grupos presenciales desarrollados dentro del edificio del **Centro Cultural Lucy Tejada (Pereira)**, organizados por periodos, programas y grupos.
+GEA manages the academic offer, enrollment, attendance, evaluations, observations, notifications, strategic indicators, and historical records for the Centro Cultural Lucy Tejada.
 
-- **Autores:** Santiago Jaramillo Duque, Victor Correa y Julian Valencia.
-- **Docente:** Guillermo Roberto Solarte.
-- **Fuentes de verdad:** *Documento de Visión y Alcance* y *Diseño Arquitectónico* (GEA).
+[OpenAPI 3.1](docs/backend/openapi.json) · [Backend implementation status](docs/backend/IMPLEMENTATION_STATUS.md) · [Frontend implementation status](docs/frontend/IMPLEMENTATION_STATUS.md) · [Visual acceptance checklist](docs/frontend/ACEPTACION_VISUAL.md)
 
-> Todos los datos incluidos son **ficticios** para fines académicos y de demostración. No existe integración en vivo con sistemas reales de la Alcaldía de Pereira.
+## Development
 
----
-
-## Alcance Funcional (7 Programas Oficiales)
-
-El sistema centraliza exclusivamente la gestión académica de los **7 programas oficiales** del Centro Cultural Lucy Tejada:
-
-1. **Laboratorio de Artes Visuales**
-2. **Danza**
-3. **Teatro**
-4. **Cuerdas Pulsadas**
-5. **Cuerdas Sinfónicas**
-6. **Banda Músico Marcial**
-7. **Coros**
-
-*(Módulos fuera de alcance según Visión y Alcance Sección 2.6: pagos, cobros, facturación, alquiler/reserva de escenarios, gestión de museo/biblioteca/bienes y aplicaciones móviles nativas).*
-
----
-
-## Requisitos
-
-- **Node.js 22.5 o superior** (probado en Node.js v26.13.1 usando el módulo nativo `node:sqlite`, sin necesidad de compilar binarios C++).
-- **npm** (incluido con Node.js).
-
----
-
-## Cómo hacerlo funcionar (Comandos de instalación y arranque)
-
-1. **Verifica tu versión de Node.js:**
-
-```powershell
-node -v
+```sh
+docker compose -p gea-final up --build -d --force-recreate --wait
+docker compose -p gea-final --profile demo run --rm seed
+curl -fsS http://localhost:8080/api/ready
 ```
 
-2. **Entra a la carpeta del proyecto e instala las dependencias** (API y frontend):
+GEA is available at http://localhost:8080 and Mailpit at http://localhost:8025. Both bind to loopback. Copy `.env.example` to `.env` to override local settings. The fictional seed is idempotent and refuses production mode.
 
-```powershell
-cd GEA_Lucy_Tejada
-npm install
+| Role | Demo account |
+| --- | --- |
+| `estudiante` | `estudiante.adulto@ejemplo.com` |
+| `acudiente` | `acudiente@ejemplo.com` |
+| `educador` | `educador.danza@lucytejada.gov.co` or `educador.teatro@lucytejada.gov.co` |
+| `administrativo` | `admin@lucytejada.gov.co` |
+| `ti` | `ti@lucytejada.gov.co` |
+| `direccion` | `direccion@lucytejada.gov.co` |
+
+The development-only password and TOTP seeds are in [seed.js](api/src/db/seed.js). The active demo period is 2026-2. TOTP codes can be used once per account and time step.
+
+### Browser acceptance
+
+Run the reusable Chromium harness with Playwright installed. It verifies all role entry points, route refreshes and responsive navigation. For example:
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node infra/browser/acceptance.mjs
 ```
 
-3. **Inicializa y puebla la base de datos SQLite** con los 7 programas oficiales, periodos, grupos, política de privacidad (Ley 1581 de 2012) y usuarios de demostración:
+Set `GEA_BROWSER_URL` to the isolated application URL and `GEA_DISPOSABLE_MUTATIONS=1` only with a disposable database and fictional seed. Set `GEA_MAILPIT_URL` to the isolated Mailpit instance to exercise invitation acceptance, MFA enrollment and replacement. Set `GEA_REPORTING_ACCEPTANCE=1` to verify the three aggregate downloads with the isolated reporting worker running. Set `GEA_BROWSER_CAPTURES` to capture role entry screens. The script never captures login, MFA, or recovery screens.
 
-```powershell
+## Academic API
+
+- PostgreSQL stores academic records, login sessions, consent, audit events, import batches, notification jobs, and report artifacts. The API, notification worker, and report worker run independently behind Nginx.
+- `GET /api/health` checks liveness. `GET /api/ready` checks database access and migrations.
+- Academic scheduling uses `America/Bogota`. Group eligibility uses age at the start of the period, while legal representation uses current age. Active enrollments determine occupied capacity.
+- Record acceptance of the current privacy policy through `POST /api/privacidad/aceptar`. Assisted accounts receive a one-time invitation. The recipient supplies the token and a new password to `POST /api/auth/activar`. Public registrants can activate with their existing code.
+- `POST /api/reportes/trabajos` queues a report. Poll the job URL returned in `Location` and append `/archivo` when the job is ready. Jobs are private to the requester. Reports support up to 1,000 enrollments. The system stores up to 100 artifacts of 2 MiB each and removes expired jobs as requests arrive.
+- The notification worker uses bounded retries and recovers expired job leases. A crash after SMTP accepts a message can cause redelivery. Each queued message uses a stable Message-ID.
+- Historical imports accept CSV and XLSX for a closed period. Use the [CSV](docs/backend/examples/historico.csv) or [XLSX](docs/backend/examples/historico.xlsx) example with demo period `2026-1`. The staging endpoints return row errors and accept corrections. TI reconciles validated rows. IT can inspect unresolved historical identities and explicitly link them in `/api/migracion/identidades`. Linkage checks normalized document type and number, birth date, and overlapping academic records. Guardians authorize the current privacy version per minor through `POST /api/mi/estudiantes/{id}/autorizar`.
+
+## Production
+
+Store the deployment settings in a protected environment file. Set the four database passwords, the Outbox encryption key, JWT signing secret, SMTP configuration, and TLS directory. Use unique URL-safe database passwords and a random JWT secret of at least 32 bytes. The TLS directory must contain `fullchain.pem` and `privkey.pem`. See [environment variables](.env.example).
+
+```sh
+docker compose --env-file .env.production -f compose.yaml -f compose.prod.yaml up --build -d --wait
+```
+
+Run `node api/src/db/bootstrap.js` inside the API container with `BOOTSTRAP_CORREO`, `BOOTSTRAP_NOMBRES`, and `BOOTSTRAP_APELLIDOS` as environment variables. Verify the mailbox out of band and pass the initial password over stdin. On first sign-in, enroll a TOTP device, store the one-time recovery codes offline, and change the bootstrap password. Create a second TI operator through `POST /api/usuarios` with role `ti`. Have that operator accept the invitation and confirm TOTP enrollment before making account changes. Publish the approved institutional privacy policy before opening enrollment.
+
+If both operators lose access and recovery codes are unavailable, an authorized deployment operator can run the bootstrap procedure with `--recuperar` and a new, verified institutional mailbox. Supply the password through stdin. This creates a separate, audited TI recovery account. Verify that the recovery account can sign in before resetting other accounts or revoking their sessions.
+
+Set the same `OUTBOX_ENCRYPTION_KEY` on API replicas and the notification worker. Use a separate random value of at least 32 bytes. Drain credential deliveries before changing the key, or have recipients request new codes. The corrective migration revokes legacy pending activation and recovery codes and removes their old message bodies. Affected recipients can request replacements through `POST /api/auth/recuperar`.
+
+Only Nginx publishes production ports. Migrations run separately and provision distinct database roles. The reporting role can read approved reporting data and update report jobs. The worker role can claim notification jobs, check delivery eligibility, and clean up expired records. It has no access to password hashes or MFA secrets. Configure external SMTP to use TLS.
+
+## Backup and recovery
+
+Daily PostgreSQL archives remain in the private `backups` volume for 14 days. Use the deployment's Compose flags to run these commands against production.
+
+```sh
+docker compose exec -T backup /bin/sh /scripts/backup.sh
+docker compose exec -T backup ls -lt /backups
+docker compose exec -T backup /bin/sh /scripts/restore.sh /backups/gea-YYYYMMDDTHHMMSSZ.dump gea_restore_drill
+```
+
+Restore into a fresh database. Verify the migration history, record counts, privileges, and API before switching traffic. For a replacement PostgreSQL cluster, provision the runtime passwords again. Store encrypted copies off-host according to the deployment's backup policy. The 24-hour RPO and four-hour RTO are operational targets. Measure 99.9% availability through production monitoring.
+
+## Tests and load
+
+Use Node.js 24 and a fresh, disposable PostgreSQL 17 database. Set `DATABASE_URL` and `TEST_DATABASE_URL` to its owner connection. Set `JWT_SECRET`, `RUNTIME_DB_PASSWORD`, `REPORTING_DB_PASSWORD`, and `REPORTING_DATABASE_URL` for the isolated test database. The reporting URL uses the `gea_reporter` role.
+
+```sh
+npm ci
+npm run migrate -w api
+node api/src/db/provision-roles.js
 npm run seed -w api
+npm test
+npm run build
 ```
 
-4. **Compila el frontend y arranca la plataforma completa:**
+The k6 scenario covers 200 fictional users, 800 historical enrollments, 180 pre-existing current enrollments, dashboard reads, 20 contenders for 10 seats, and four asynchronous downloads across Dirección aggregate reports and educator reports for an assigned group. It measures report completion from submission until availability. The four-second p95 thresholds apply separately to HTTP and completion latency. Set DATABASE_URL to a disposable database with the demo seed already applied. Run a separate API and report worker against that database and point BASE_URL at that API.
 
-```powershell
-npm start
+```sh
+node api/src/db/seed-load.js
+BASE_URL=http://localhost:8080 k6 run infra/load/academico.js
 ```
-
-*(Este comando ejecuta `npm run build -w web && npm run start -w api`).*
-
-5. **Abre el navegador en** `http://localhost:3000` (o el puerto configurado en `PORT`) e inicia sesión con los usuarios de la tabla inferior. Para detener el servidor, presiona `Ctrl + C` en la terminal.
-
-### Otros comandos útiles
-
-- **Modo desarrollo (API con auto-recarga):** `npm run dev -w api`
-- **Modo desarrollo (Frontend Vite):** `npm run dev -w web`
-- **Pruebas automatizadas (Vitest + Supertest):** `npm test -w api`
-
----
-
-## Guía de Usuarios de Demostración y Autenticación (RBAC + MFA)
-
-La contraseña de **todos** los usuarios precargados por el seed es: **`LucyTejada2026*`**
-*(Las cuentas nuevas creadas desde el sistema o cargadas por migración reciben una contraseña temporal aleatoria con cambio obligatorio en su primer ingreso).*
-
-| Perfil / Rol | Correo Electrónico | Requiere MFA | Permisos y Alcance en el Sistema |
-| :--- | :--- | :---: | :--- |
-| **Representante de TI** | `ti@lucytejada.gov.co` | **Sí** | Administrador del sistema; único autorizado para crear cuentas administrativas, asignar roles, conciliar lotes de migración a producción y administrar políticas de privacidad. |
-| **Personal Administrativo** | `admin@lucytejada.gov.co` | **Sí** | Configura periodos, programas, grupos, cupos y horarios; crea cuentas de educadores; realiza matrículas asistidas y retiros con motivo obligatorio; consulta reportes y paneles. |
-| **Dirección** | `direccion@lucytejada.gov.co` | No | Consulta los 6 paneles de indicadores estratégicos y exporta reportes especializados (CSV, XLSX, PDF). |
-| **Educador (Danza)** | `educador.danza@lucytejada.gov.co` | No | Opera exclusivamente sobre sus grupos asignados: programa/cancela sesiones, registra asistencia (`Presente`/`Ausente`), califica evaluaciones (`Bajo=1`, `Intermedio=2`, `Alto=3`) y registra observaciones fechadas en la hoja de vida. |
-| **Educador (Teatro)** | `educador.teatro@lucytejada.gov.co` | No | Mismos permisos académicos restringidos a sus grupos asignados de Teatro. |
-| **Acudiente** | `acudiente@ejemplo.com` | No | Gestiona registro, matrícula, hoja de vida académica y comunicaciones únicamente de los menores de 18 años vinculados a su cuenta (`Sofía Londoño`). |
-| **Estudiante (>18)** | `estudiante.adulto@ejemplo.com` | No | Gestiona su propio acceso, solicita su matrícula en grupos elegibles y consulta su hoja de vida académica (`Mateo Ospina`). |
-
-### ¿Cómo ingresar con los usuarios que requieren MFA (TI y Administrativo)?
-
-Por seguridad, los roles **Representante de TI** y **Personal Administrativo** tienen activado el segundo factor de autenticación (**TOTP de 6 dígitos**). Al ingresar correo y contraseña, el sistema solicitará un código temporal de 6 dígitos que cambia cada 30 segundos:
-
-- **Llave secreta Base32 de TI (`ti@lucytejada.gov.co`):** `JBSWY3DPEHPK3PXP`
-- **Llave secreta Base32 de Admin (`admin@lucytejada.gov.co`):** `JBSWY3DPEHPK3PXQ`
-
-Puedes registrar esas llaves en Google Authenticator o generar el código válido del momento en una segunda terminal de PowerShell ejecutando:
-
-```powershell
-# Generar código TOTP actual para Representante de TI:
-node -e "import('./api/src/services/mfa.js').then(m => console.log('Código TI:', m.generarCodigoTOTP('JBSWY3DPEHPK3PXP')))"
-
-# Generar código TOTP actual para Personal Administrativo:
-node -e "import('./api/src/services/mfa.js').then(m => console.log('Código Admin:', m.generarCodigoTOTP('JBSWY3DPEHPK3PXQ')))"
-```
-
----
-
-## Arquitectura y Patrones Implementados
-
-```text
-Navegador (React 18 + Vite)  →  API REST (Node.js + Express)  →  SQLite (node:sqlite WAL)
-```
-
-```text
-GEA_Lucy_Tejada/
-├── api/
-│   ├── src/
-│   │   ├── db/            # schema.sql (con triggers append-only), index.js y seed.js
-│   │   ├── jobs/          # outboxWorker.js (reintentos SMTP) y recordatoriosJob.js (24h antes)
-│   │   ├── middleware/    # auth.js (RBAC, validación de propiedad de recurso, MFA y auditoría 403)
-│   │   ├── observers/     # PublicadorEventos, ObservadorMatricula y ObservadorSeguimiento
-│   │   ├── repositories/  # MatriculaRepository.js (transacciones BEGIN IMMEDIATE)
-│   │   ├── routes/        # auth, usuarios, privacidad, periodos, matriculas, sesiones, asistencia, evaluaciones, observaciones, mi, dashboard, reportes, migracion
-│   │   ├── services/      # matriculas, ValidadorMatricula, mfa, passwords, notificaciones, reportesExport, migracion, auditoria
-│   │   └── strategies/    # PoliticaSolicitanteMatricula, PoliticaAdulto y PoliticaMenorConAcudiente
-│   └── tests/             # Pruebas automatizadas de seguridad, cupos, ausencias y migración
-└── web/
-    └── src/
-        ├── api/           # Cliente HTTP fetch con manejo de JWT y descarga de archivos
-        ├── auth/          # Contexto de sesión y control de cambio obligatorio de clave
-        ├── components/    # Layout y MapaZonasWCAG.jsx (mapa interactivo + tabla accesible WCAG 2.1 AA)
-        └── pages/         # Login (con MFA), Dashboard (6 paneles), Matrículas, GrupoDetalle, MiAcadémico, HojaDeVida, Periodos, Reportes, Migración y Privacidad
-```
-
-### Reglas de Negocio y Tácticas Arquitectónicas Clave
-
-- **Patrón Strategy (Matrículas):** `MatriculaService` selecciona dinámicamente `PoliticaAdulto` (titularidad propia para mayores o iguales a 18 años) o `PoliticaMenorConAcudiente` (vínculo activo con acudiente responsable para menores de 18 años), soportando también matrícula asistida por personal administrativo.
-- **Control Atómico de Cupos (ACID):** La validación y reserva del cupo se ejecuta dentro de una transacción `BEGIN IMMEDIATE` en SQLite con actualización condicionada (`WHERE cupos_ocupados < cupos`), garantizando **0 sobrecupos** y máximo 1 matrícula activa por estudiante y periodo.
-- **Asistencia y Pérdida de Cupo:** Solo se admiten estados `Presente` y `Ausente`. Las sesiones `cancelada` se excluyen de los porcentajes y del conteo de fallas. Al alcanzar el límite configurado en el periodo (`max_ausencias_perdida_cupo`), el sistema aplica automáticamente el estado `perdida_cupo` y libera el cupo.
-- **Patrón Observer + Outbox SMTP:** Los eventos académicos (`MATRICULA_CONFIRMADA`, `PERDIDA_CUPO`, `CAMBIO_HORARIO`, `EVALUACION_REGISTRADA`) persisten notificaciones en la tabla `outbox_notificaciones` dentro de la misma transacción. Un trabajador asíncrono despacha los correos con reintentos exponenciales; si el destinatario es menor de edad, el envío se dirige exclusivamente al correo de su acudiente.
-- **Dashboard de 6 Paneles y Accesibilidad WCAG 2.1 AA:** Incluye indicadores de Matrícula, Distribución Geográfica (agregada por barrio/zona sin exponer domicilios individuales + conmutador a tabla accesible para lectores de pantalla), Asistencia, Desempeño (escala 1–3 excluyendo sin evaluar), Programas y Permanencia/Deserción.
-- **Reportes Exportables y Migración con Staging:** Exportación filtrada en **CSV, XLSX y PDF** contando participantes únicos. La migración histórica carga lotes CSV en `migracion_staging`, depura y concilia a producción sin migrar contraseñas anteriores (asignando clave temporal).
-- **Auditoría Append-Only y Ley 1581 de 2012:** La tabla `auditoria` está protegida mediante triggers SQLite (`BEFORE UPDATE` y `BEFORE DELETE` con `ABORT`) para garantizar inmutabilidad, y los avisos de privacidad están versionados en base de datos.
-
----
-
-## Variables de Entorno (Opcionales)
-
-| Variable | Valor por defecto | Descripción |
-| :--- | :--- | :--- |
-| `PORT` | `3000` | Puerto HTTP donde escucha el servidor Express y sirve la app React |
-| `DB_PATH` | `api/gea.sqlite` | Ruta del archivo de base de datos SQLite |
-| `JWT_SECRET` | `gea-lucy-tejada-secret-2026` | Clave secreta para firmar los tokens JWT |
-| `SMTP_HOST` | *(simulado JSON)* | Servidor SMTP real para el envío de notificaciones desde el Outbox |
-| `SMTP_PORT` | `587` | Puerto del servidor SMTP |
-| `SMTP_USER` / `SMTP_PASS` | *(vacío)* | Credenciales de autenticación SMTP |

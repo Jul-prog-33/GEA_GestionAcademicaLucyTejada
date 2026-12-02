@@ -6,17 +6,17 @@ import { useAuth } from './AuthContext.jsx';
  * La seguridad real está en el servidor; esto solo mejora la experiencia.
  */
 export default function RequireRole({ roles, children }) {
-  const { usuario, cargando } = useAuth();
+  const { usuario, cargando, debeCambiarClave } = useAuth();
   const ubicacion = useLocation();
 
-  if (cargando) return <p role="status" className="cargando">Cargando…</p>;
+  if (cargando) return <p role="status" className="empty">Cargando…</p>;
   if (!usuario) return <Navigate to="/login" replace state={{ desde: ubicacion.pathname }} />;
-  if (usuario.debeCambiarClave) return <Navigate to="/cambiar-clave" replace />;
+  if (debeCambiarClave) return <Navigate to="/cambiar-clave" replace />;
   if (roles && !roles.includes(usuario.rol)) {
     return (
-      <section role="alert" className="aviso aviso-error">
+      <section role="alert" className="content">
         <h1>Acceso denegado</h1>
-        <p>Tu rol no tiene permiso para ver esta página.</p>
+        <p className="notice error">Tu rol no tiene permiso para ver esta página.</p>
       </section>
     );
   }

@@ -1,42 +1,72 @@
+import { bloquearOcupacion,validarSesion } from '../services/ocupacion.js';
 import express from 'express';
+import { z } from 'zod';
+import { asynchronous } from '../middleware/asynchronous.js';
 import { db } from '../db/index.js';
 import { autenticar, autorizarRoles } from '../middleware/auth.js';
 import { ROLES } from '../roles.js';
+import { exigirGrupo, hora } from './grupos.js';
+import { grupoEditable, sesionEditable } from '../services/seguimiento.js';
+import { auditarGestion } from '../services/gestion.js';
+import { fechaIso, idNumero, textoCorto, validar } from '../validators.js';
+import { AppError } from '../errors.js';
+import { publicadorEventos } from '../observers/PublicadorEventos.js';
 
 const router = express.Router();
+const gestor = autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO);
+const franja = z.object({ fecha: fechaIso, horaInicio: hora, horaFin: hora }).refine(d => d.horaInicio < d.horaFin);
+const programacion = { administrar: true };
 
-router.get('/grupo/:grupoId', autenticar, (req, res) => {
-  const sesiones = db.prepare('SELECT * FROM sesiones WHERE grupo_id = ? ORDER BY fecha ASC, hora_inicio ASC')
-    .all(Number(req.params.grupoId));
-  res.json(sesiones);
-});
 
-router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO), (req, res) => {
-  const { grupoId, fecha, horaInicio, horaFin } = req.body || {};
-  if (!grupoId || !fecha || !horaInicio || !horaFin) {
-    return res.status(400).json({ error: 'grupoId, fecha, horaInicio y horaFin son obligatorios' });
-  }
-  const info = db.prepare(`
-    INSERT INTO sesiones (grupo_id, fecha, hora_inicio, hora_fin, estado)
-    VALUES (?, ?, ?, ?, 'programada')
-  `).run(Number(grupoId), fecha, horaInicio, horaFin);
 
-  res.status(201).json(db.prepare('SELECT * FROM sesiones WHERE id = ?').get(info.lastInsertRowid));
-});
+router.get('/grupo/:grupoId', autenticar, gestor, asynchronous(async (req, res) => {
+  const grupoId = validar(idNumero, req.params.grupoId);
+  await exigirGrupo(req, grupoId);
+  res.json(await db.all('SELECT * FROM sesiones WHERE grupo_id = $1 ORDER BY fecha, hora_inicio LIMIT 500', grupoId));
+}));
 
-router.patch('/:id/cancelar', autenticar, autorizarRoles(ROLES.EDUCADOR, ROLES.ADMINISTRATIVO), (req, res) => {
-  const { motivoCancelacion } = req.body || {};
-  if (!motivoCancelacion || !motivoCancelacion.trim()) {
-    return res.status(400).json({ error: 'El motivo de cancelación es obligatorio' });
-  }
-  const sesion = db.prepare('SELECT * FROM sesiones WHERE id = ?').get(Number(req.params.id));
-  if (!sesion) return res.status(404).json({ error: 'Sesión no encontrada' });
+router.post('/', autenticar, gestor, asynchronous(async (req, res) => {
+  const grupoId = validar(idNumero, req.body?.grupoId);
+  const d = validar(franja, req.body);
+  const row = await db.transaction(async () => {
+    await bloquearOcupacion();
+    const { grupo, periodo } = await grupoEditable(req, grupoId, programacion);
+    await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin);
+    const sesion = await db.one('INSERT INTO sesiones (grupo_id,fecha,hora_inicio,hora_fin) VALUES ($1,$2,$3,$4) RETURNING *',
+      grupoId, d.fecha, d.horaInicio, d.horaFin);
+    await auditarGestion(req, 'SESION_PROGRAMADA', 'sesion', sesion.id);
+    return sesion;
+  });
+  res.status(201).json(row);
+}));
 
-  db.prepare(`
-    UPDATE sesiones SET estado = 'cancelada', motivo_cancelacion = ? WHERE id = ?
-  `).run(motivoCancelacion.trim(), sesion.id);
-
-  res.json(db.prepare('SELECT * FROM sesiones WHERE id = ?').get(sesion.id));
-});
+for (const [ruta, evento] of [['reprogramar', 'CAMBIO_HORARIO'], ['cancelar', 'SESION_CANCELADA']]) {
+  router.patch('/:id/' + ruta, autenticar, gestor, asynchronous(async (req, res) => {
+    const id = validar(idNumero, req.params.id);
+    const d = validar(ruta === 'cancelar' ? z.object({ motivoCancelacion: textoCorto }) : franja, req.body);
+    const row = await db.transaction(async () => {
+      await bloquearOcupacion();
+      const { grupo, periodo, sesion } = await sesionEditable(req, id, programacion);
+      if (ruta === 'cancelar' && sesion.estado === 'cancelada' && sesion.motivo_cancelacion === d.motivoCancelacion) return sesion;
+      if (ruta === 'reprogramar' && sesion.estado === 'programada' && sesion.fecha === d.fecha
+          && sesion.hora_inicio.slice(0, 5) === d.horaInicio && sesion.hora_fin.slice(0, 5) === d.horaFin) return sesion;
+      if (sesion.estado !== 'programada') throw new AppError(409, 'La sesión ya fue realizada o cancelada');
+      if (ruta === 'reprogramar') await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin,id);
+      const actual = ruta === 'cancelar'
+        ? await db.one("UPDATE sesiones SET estado = 'cancelada', revision_agenda=revision_agenda+1, motivo_cancelacion = $1 WHERE id = $2 RETURNING *", d.motivoCancelacion, id)
+        : await db.one(`UPDATE sesiones s SET fecha = $1, hora_inicio = $2, hora_fin = $3, revision_agenda=revision_agenda+1,
+          fecha_recurrencia=CASE WHEN $5 THEN s.fecha ELSE s.fecha_recurrencia END,
+          inicio_recurrencia=CASE WHEN $5 THEN s.hora_inicio ELSE s.inicio_recurrencia END,
+          fin_recurrencia=CASE WHEN $5 THEN s.hora_fin ELSE s.fin_recurrencia END
+          WHERE id = $4 RETURNING *`, d.fecha,d.horaInicio,d.horaFin,id,
+          sesion.revision_agenda===0 && Boolean(await db.one(`SELECT 1 FROM horarios_grupo WHERE grupo_id=$1
+            AND dia=extract(isodow FROM $2::date) AND inicio=$3 AND fin=$4`,grupo.id,sesion.fecha,sesion.hora_inicio,sesion.hora_fin)));
+      await auditarGestion(req, ruta === 'cancelar' ? 'SESION_CANCELADA' : 'SESION_REPROGRAMADA', 'sesion', id);
+      await publicadorEventos.emitir(evento, { grupo, sesion: actual, db });
+      return actual;
+    });
+    res.json(row);
+  }));
+}
 
 export default router;

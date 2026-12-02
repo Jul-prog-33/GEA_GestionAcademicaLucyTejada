@@ -1,83 +1,106 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client.js';
-import { useAuth } from '../auth/AuthContext.jsx';
-import { useCarga } from '../hooks.js';
+import { apiFetch } from '../api/client.js';
+import { Icon } from '../icons.js';
 import { ETIQUETA_ROL } from '../menu.js';
-import { Aviso, Campo, Cargando } from '../components/ui.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+
+const identity = [['nombres', 'Nombres'], ['apellidos', 'Apellidos']];
+const contact = [
+  ['telefono', 'Teléfono'], ['direccion', 'Dirección'],
+  ['barrio_zona', 'Barrio o zona'], ['ciudad_origen', 'Ciudad de origen']
+];
 
 export default function Perfil() {
-  const { refrescar } = useAuth();
-  const perfil = useCarga(() => api('/perfil'), []);
-  const esEstudiante = perfil.datos?.perfil.rol === 'estudiante';
-  // Los datos propios del estudiante vienen de /mi/perfil (la ruta de administración no está permitida para él).
-  const academico = useCarga(() => (esEstudiante ? api('/mi/perfil') : Promise.resolve(null)), [esEstudiante]);
-  const [datos, setDatos] = useState({ nombre: '', telefono: '', direccion: '', barrio: '', ciudadOrigen: '' });
-  const [error, setError] = useState(null);
-  const [guardado, setGuardado] = useState(false);
+  const auth = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [form, setForm] = useState({});
+  const [hasContact, setHasContact] = useState(false);
+  const [contactError, setContactError] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (perfil.datos) setDatos((d) => ({ ...d, nombre: perfil.datos.perfil.nombre, telefono: perfil.datos.perfil.telefono ?? '' }));
-  }, [perfil.datos]);
-  useEffect(() => {
-    const e = academico.datos?.estudiante;
-    if (e) setDatos((d) => ({ ...d, direccion: e.direccion ?? '', barrio: e.barrio ?? '', ciudadOrigen: e.ciudadOrigen ?? '' }));
-  }, [academico.datos]);
-
-  const cambiar = (c) => (e) => setDatos({ ...datos, [c]: e.target.value });
-  const datosCargados = Boolean(academico.datos?.estudiante);
-
-  async function guardar(e) {
-    e.preventDefault();
-    setError(null);
-    setGuardado(false);
-    try {
-      await api('/perfil', { method: 'PATCH', body: { nombre: datos.nombre, telefono: datos.telefono } });
-      if (esEstudiante) {
-        // Solo se envían los datos del estudiante si se cargaron: nunca se sobrescriben con vacíos.
-        const cuerpo = datosCargados
-          ? { telefono: datos.telefono, direccion: datos.direccion, barrio: datos.barrio, ciudadOrigen: datos.ciudadOrigen }
-          : { telefono: datos.telefono };
-        await api('/mi/perfil', { method: 'PATCH', body: cuerpo });
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const account = await apiFetch('/usuarios/perfil', { signal });
+        let address;
+        let failed = false;
+        if (['estudiante', 'acudiente'].includes(account.rol)) {
+          try { address = await apiFetch('/mi/perfil', { signal }); }
+          catch { failed = true; }
+        }
+        if (signal.aborted) return;
+        setForm({ nombres: account.nombres, apellidos: account.apellidos, ...address });
+        setHasContact(Boolean(address));
+        setContactError(failed);
+        setProfile(account);
+      } catch (err) {
+        if (!signal.aborted) setError(err.message);
       }
-      await refrescar();
-      setGuardado(true);
+    }
+    load();
+    return () => controller.abort();
+  }, []);
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setSaved(false);
+    setError('');
+    let identitySaved = false;
+    try {
+      const { nombres, apellidos, ...address } = form;
+      const updated = await apiFetch('/usuarios/perfil', { method: 'PATCH', body: { nombres, apellidos } });
+      identitySaved = true;
+      setProfile(previous => ({ ...previous, ...updated }));
+      auth?.actualizarIdentidad(updated);
+      if (hasContact) await apiFetch('/mi/perfil', { method: 'PATCH', body: address });
+      setSaved(true);
     } catch (err) {
-      setError(err.message);
+      setError(identitySaved ? 'Los nombres se guardaron. Los datos de contacto no se guardaron. ' + err.message : err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  const p = perfil.datos?.perfil;
-  return (
-    <>
-      <h1>Mi perfil</h1>
-      <Cargando cargando={perfil.cargando} error={perfil.error}>
-        {p && (
-          <form className="tarjeta" onSubmit={guardar} noValidate>
-            <p className="ayuda">{p.correo} · {ETIQUETA_ROL[p.rol]}</p>
-            {error && <Aviso tipo="error">{error}</Aviso>}
-            {guardado && <Aviso tipo="exito">Perfil actualizado.</Aviso>}
-            {esEstudiante && academico.error && (
-              <Aviso tipo="info">No se pudieron cargar tu dirección, barrio y ciudad; solo se actualizarán tu nombre y teléfono.</Aviso>
-            )}
-            <div className="rejilla">
-              <Campo id="pf-nombre" etiqueta="Nombre"><input id="pf-nombre" required value={datos.nombre} onChange={cambiar('nombre')} /></Campo>
-              <Campo id="pf-tel" etiqueta="Teléfono"><input id="pf-tel" value={datos.telefono} onChange={cambiar('telefono')} /></Campo>
-              {esEstudiante && datosCargados && (
-                <>
-                  <Campo id="pf-dir" etiqueta="Dirección"><input id="pf-dir" value={datos.direccion} onChange={cambiar('direccion')} /></Campo>
-                  <Campo id="pf-barrio" etiqueta="Barrio"><input id="pf-barrio" value={datos.barrio} onChange={cambiar('barrio')} /></Campo>
-                  <Campo id="pf-ciudad" etiqueta="Ciudad de origen"><input id="pf-ciudad" value={datos.ciudadOrigen} onChange={cambiar('ciudadOrigen')} /></Campo>
-                </>
-              )}
-            </div>
-            <p>
-              <button className="boton" type="submit">Guardar cambios</button>{' '}
-              <Link className="boton boton-secundario" to="/cambiar-clave">Cambiar contraseña</Link>
-            </p>
-          </form>
-        )}
-      </Cargando>
-    </>
-  );
+  function fields(definitions) {
+    return definitions.map(([name, label]) => <label key={name}>{label}
+      <input name={name} value={form[name] ?? ''} required onChange={event => setForm({ ...form, [name]: event.target.value })} />
+    </label>);
+  }
+
+  return <>
+    <header className="page-title">
+      <div><h1>Mi perfil</h1><p>Actualiza tus datos personales y de contacto.</p></div>
+      <div className="actions"><Link className="btn secondary" to="/cambiar-clave"><Icon name="lock" /> Cambiar contraseña</Link></div>
+    </header>
+    {error && <p role="alert">{error}</p>}
+    {saved && <p role="status">Perfil actualizado.</p>}
+    {!profile ? (!error && <p role="status" className="panel">Cargando perfil…</p>) : <>
+      <section className="profile-banner">
+        <span className="avatar" aria-hidden="true">{profile.nombres?.[0]}{profile.apellidos?.[0]}</span>
+        <div><h2>{profile.nombres} {profile.apellidos}</h2><p>{profile.correo}</p></div>
+        <span className="pill neutral">{ETIQUETA_ROL[profile.rol]}</span>
+      </section>
+      <form onSubmit={save}>
+        <div className="detail-grid">
+          <section className="panel">
+            <header className="panel-head"><h2>Datos personales</h2></header>
+            <div className="form-grid">{fields(identity)}</div>
+          </section>
+          {(hasContact || contactError) && <section className="panel">
+            <header className="panel-head"><h2>Información de contacto</h2></header>
+            {contactError ? <p role="status">No se pudieron cargar los datos de contacto.</p>
+              : <div className="form-grid">{fields(contact)}</div>}
+          </section>}
+        </div>
+        <div className="panel-actions"><button className="btn primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button></div>
+      </form>
+    </>}
+  </>;
 }

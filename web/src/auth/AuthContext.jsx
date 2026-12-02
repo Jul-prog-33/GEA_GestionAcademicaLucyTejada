@@ -1,7 +1,7 @@
-import { createContext, useContext, useState } from 'react';
-import { setToken } from '../api/client.js';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { apiFetch, getToken, setToken } from '../api/client.js';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(() => {
@@ -20,12 +20,21 @@ export function AuthProvider({ children }) {
     setDebeCambiarClave(Boolean(cambiar));
   }
 
+  function actualizarIdentidad(datos) {
+    setUsuario(previous => {
+      if (!previous) return previous;
+      const next = { ...previous, ...datos, nombre: [datos.nombres, datos.apellidos].join(' ') };
+      sessionStorage.setItem('gea_usuario', JSON.stringify(next));
+      return next;
+    });
+  }
+
   function marcarClaveCambiada() {
     sessionStorage.setItem('gea_cambiar_clave', '0');
     setDebeCambiarClave(false);
   }
 
-  function cerrarSesion() {
+  function limpiarSesion() {
     setToken(null);
     sessionStorage.removeItem('gea_usuario');
     sessionStorage.removeItem('gea_cambiar_clave');
@@ -33,8 +42,21 @@ export function AuthProvider({ children }) {
     setDebeCambiarClave(false);
   }
 
+  useEffect(() => {
+    window.addEventListener('gea:sesion-expirada', limpiarSesion);
+    return () => window.removeEventListener('gea:sesion-expirada', limpiarSesion);
+  }, []);
+
+  async function cerrarSesion() {
+    try {
+      if (getToken()) await apiFetch('/auth/logout', { method: 'POST' });
+    } finally {
+      limpiarSesion();
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ usuario, debeCambiarClave, iniciarSesion, marcarClaveCambiada, cerrarSesion }}>
+    <AuthContext.Provider value={{ usuario, debeCambiarClave, iniciarSesion, marcarClaveCambiada, cerrarSesion, limpiarSesion, actualizarIdentidad }}>
       {children}
     </AuthContext.Provider>
   );

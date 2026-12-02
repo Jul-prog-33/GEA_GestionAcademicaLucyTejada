@@ -1,0 +1,59 @@
+name: GEA backend
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: gea_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: gea_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d gea_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:gea_test@localhost:5432/gea_test
+      TEST_DATABASE_URL: postgresql://postgres:gea_test@localhost:5432/gea_test
+      REPORTING_DATABASE_URL: postgresql://gea_reporter:gea-reporting-ci@localhost:5432/gea_test
+      OUTBOX_ENCRYPTION_KEY: ci-fixture-only-outbox-key-not-a-secret
+      JWT_SECRET: ci-fixture-only-not-a-deployed-secret-2026
+      WORKER_DB_PASSWORD: gea-worker-fixture
+      RUNTIME_DB_PASSWORD: gea-runtime-ci
+      REPORTING_DB_PASSWORD: gea-reporting-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          npm run migrate -w api
+          node api/src/db/provision-roles.js
+          npm run seed -w api
+          npm run seed -w api
+      - run: npm test
+      - run: npm run build
+      - name: Backup and restore integration database
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: gea_test
+          PGPASSWORD: gea_test
+        run: |
+          pg_container=${{ job.services.postgres.id }}
+          docker cp infra/backup/. "$pg_container:/tmp"
+          docker exec -e PGUSER -e PGDATABASE -e PGPASSWORD -e PGHOST -e BACKUP_DIR=/tmp/gea-backups "$pg_container" /bin/sh /tmp/backup.sh
+          docker exec -e PGUSER -e PGDATABASE -e PGPASSWORD -e PGHOST "$pg_container" /bin/sh -c '/bin/sh /tmp/restore.sh "$(find /tmp/gea-backups -name "*.dump" -print -quit)" gea_restore_ci'
+          docker exec -e PGUSER -e PGPASSWORD -e PGHOST "$pg_container" /bin/sh -ec '
+            origen=$(psql -At -d gea_test -c "SELECT count(*) FROM historico_academico")
+            copia=$(psql -At -d gea_restore_ci -c "SELECT count(*) FROM historico_academico")
+            test "$origen" = "$copia" && test "$copia" = 3'
+      - run: docker compose config --quiet
+      - run: docker build -t gea-ci .
