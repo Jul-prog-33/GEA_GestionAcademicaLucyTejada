@@ -33,6 +33,10 @@ El sistema centraliza exclusivamente la gestión académica de los **7 programas
 
 ---
 
+## Online
+**https://gea-gestionacademicalucytejada.onrender**
+
+
 ## Cómo hacerlo funcionar (Comandos de instalación y arranque)
 
 1. **Verifica tu versión de Node.js:**
