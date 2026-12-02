@@ -145,10 +145,11 @@ describe('Academic operations', () => {
     const {rows:[lunes]}=await connection.query('SELECT current_date+(8-extract(isodow FROM current_date)::int) AS fecha');
     const clase=(id,fecha)=>request(app).post('/api/sesiones').set('Authorization',admin)
       .send({grupoId:id,fecha,horaInicio:'06:00',horaFin:'07:00'});
-    const recurrente=await clase(grupoId,lunes.fecha);
-    expect(recurrente.status).toBe(201);
+    const {rows:[recurrente]}=await connection.query(
+      'SELECT id FROM sesiones WHERE grupo_id=$1 AND fecha=$2::date',[grupoId,lunes.fecha]);
+    expect(recurrente).toBeTruthy();
     expect((await clase(adyacente.body.id,lunes.fecha)).status).toBe(409);
-    expect((await request(app).patch('/api/sesiones/'+recurrente.body.id+'/cancelar').set('Authorization',admin)
+    expect((await request(app).patch('/api/sesiones/'+recurrente.id+'/cancelar').set('Authorization',admin)
       .send({motivoCancelacion:'Aula liberada para esta fecha'})).status).toBe(200);
     expect((await clase(adyacente.body.id,lunes.fecha)).status).toBe(201);
     const {rows:[otroLunes]}=await connection.query('SELECT $1::date+7 AS fecha',[lunes.fecha]);
