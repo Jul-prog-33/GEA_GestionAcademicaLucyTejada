@@ -34,6 +34,7 @@ function Tracking({ groupId }) {
   const educator = usuario?.rol === 'educador';
   const dialog = useRef(null);
   const [rosterPage, setRosterPage] = useState(1);
+  const [sessionPage, setSessionPage] = useState(1);
   const [observationPage, setObservationPage] = useState(1);
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,8 @@ function Tracking({ groupId }) {
   const [error, setError] = useState('');
   const base = '/grupos/' + groupId;
   const group = useCarga(signal => apiFetch(base, { signal }), [base]);
-  const sessions = useCarga(signal => apiFetch(base + '/sesiones', { signal }), [base]);
+  const sessions = useCarga(signal => apiFetch(base + '/sesiones?pagina=' + sessionPage + '&limite=' + pageSize, { signal }), [base, sessionPage]);
+  const agenda = useCarga(signal => apiFetch(base + '/agenda', { signal }), [base]);
   const roster = useCarga(signal => apiFetch(base + '/estudiantes?pagina=' + rosterPage + '&limite=' + pageSize, { signal }), [base, rosterPage]);
   const observations = useCarga(signal => apiFetch('/observaciones/grupo/' + groupId + '?pagina=' + observationPage + '&limite=' + pageSize, { signal }), [groupId, observationPage]);
 
@@ -68,8 +70,10 @@ function Tracking({ groupId }) {
         observations.recargar();
       } else if (action.kind !== 'evaluation') {
         sessions.recargar();
+        agenda.recargar();
         roster.recargar();
         group.recargar();
+        if (action.kind === 'schedule') setSessionPage(1);
       }
       return result;
     } catch (err) {
@@ -96,6 +100,17 @@ function Tracking({ groupId }) {
           <span className="tag">{record.cupos_ocupados}/{record.cupos} cupos ocupados</span></header>
       </section>
       <section className="panel table-panel" aria-label="Agenda de sesiones">
+        <div className="table-tools"><h2>Próximas clases · siguientes siete días</h2></div>
+        <Data result={agenda} empty="No hay clases dentro de los próximos siete días.">{rows => <div className="session-list">
+          {rows.map(row => <article className="session-item" key={row.id}>
+            <time className="date-tile" dateTime={row.fecha}><strong>{row.fecha.slice(8, 10)}</strong></time>
+            <div><strong>{row.programa_nombre} · {row.grupo_codigo}</strong>
+              <p>{row.fecha} · {row.hora_inicio.slice(0, 5)} – {row.hora_fin.slice(0, 5)} · {row.salon}</p></div>
+            <span className={'pill ' + (row.horario_recurrente ? 'neutral' : 'success')}>{row.horario_recurrente ? 'Horario semanal' : 'Programada'}</span>
+          </article>)}
+        </div>}</Data>
+      </section>
+      <section className="panel table-panel" aria-label="Sesiones registradas">
         <div className="table-tools"><h2>Sesiones</h2>
           {record.activo ? <button className="btn primary" onClick={() => open({ kind: 'schedule' })}>
             <Icon name="plus" /> Programar sesión</button> : <p>El grupo está inactivo.</p>}
@@ -106,14 +121,17 @@ function Tracking({ groupId }) {
             <td>{row.hora_inicio.slice(0, 5)} – {row.hora_fin.slice(0, 5)}</td>
             <td><span className="pill neutral">{sessionState[row.estado]}</span>{row.motivo_cancelacion && <p>{row.motivo_cancelacion}</p>}</td>
             <td><div className="actions">
-              {row.estado !== 'cancelada' && <button className="btn ghost" onClick={() => open({ kind: 'attendance', row })}>
-                {educator ? 'Asistencia' : 'Consultar asistencia'}</button>}
+              {row.estado !== 'cancelada' && <button className="btn ghost" disabled={educator && !row.iniciada}
+                title={educator && !row.iniciada ? 'La asistencia se habilita cuando comienza la sesión.' : undefined}
+                onClick={() => open({ kind: 'attendance', row })}>
+                {educator ? row.iniciada ? 'Asistencia' : 'Disponible al iniciar' : 'Consultar asistencia'}</button>}
               {record.activo && row.estado === 'programada' && <>
                 <button className="btn secondary" onClick={() => open({ kind: 'move', row })}>Reprogramar</button>
                 <button className="btn danger" onClick={() => open({ kind: 'cancel', row })}>Cancelar sesión</button>
               </>}
             </div></td></tr>)}</tbody>
         </table></div>}</Data>
+        <Pages page={sessionPage} setPage={setSessionPage} result={sessions} />
       </section>
       <section className="panel table-panel" aria-label="Participantes">
         <div className="table-tools"><h2>Participantes</h2></div>

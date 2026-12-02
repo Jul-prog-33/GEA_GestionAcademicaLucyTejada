@@ -9,6 +9,7 @@ import { publicadorEventos } from '../observers/PublicadorEventos.js';
 import { AppError } from '../errors.js';
 import { auditarGestion, estadoActivo, offset, paginacion } from '../services/gestion.js';
 import { idNumero, textoCorto, validar } from '../validators.js';
+import { consultarAgendaGrupo } from '../services/agendaGrupo.js';
 
 const router = express.Router();
 const admin = autorizarRoles(ROLES.ADMINISTRATIVO);
@@ -78,7 +79,17 @@ router.get(['/:id/matriculas','/:id/estudiantes'], asynchronous(async (req, res)
 router.get('/:grupoId/sesiones', asynchronous(async (req, res) => {
   const grupoId = validar(idNumero, req.params.grupoId);
   await exigirGrupo(req, grupoId);
-  res.json(await db.all('SELECT * FROM sesiones WHERE grupo_id = $1 ORDER BY fecha, hora_inicio LIMIT 500', grupoId));
+  const q = validar(paginacion, req.query);
+  res.json(await db.all(`SELECT s.*,
+    ((s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota')<=now() AS iniciada
+    FROM sesiones s WHERE s.grupo_id=$1 ORDER BY s.fecha,s.hora_inicio,s.id LIMIT $2 OFFSET $3`,
+  grupoId,q.limite,offset(q)));
+}));
+
+router.get('/:grupoId/agenda', asynchronous(async (req, res) => {
+  const grupoId = validar(idNumero, req.params.grupoId);
+  await exigirGrupo(req, grupoId);
+  res.json(await consultarAgendaGrupo(db, grupoId));
 }));
 
 async function guardar(req, id, datos) {

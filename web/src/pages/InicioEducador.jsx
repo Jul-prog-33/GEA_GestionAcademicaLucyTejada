@@ -5,8 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useCarga } from '../hooks.js';
 import { Icon } from '../icons.js';
 
-const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
-const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const month = new Intl.DateTimeFormat('es-CO', { month: 'short', timeZone: 'UTC' });
 
 export default function InicioEducador() {
   const { usuario } = useAuth();
@@ -14,14 +13,8 @@ export default function InicioEducador() {
   const groups = useCarga(signal => apiFetch('/grupos?activo=1&limite=100', { signal }), []);
   const group = groups.datos?.find(item => String(item.id) === selection) ?? groups.datos?.[0];
   const groupId = group?.id;
-  const agenda = useCarga(signal => groupId ? apiFetch('/grupos/' + groupId + '/sesiones', { signal }) : Promise.resolve([]), [groupId]);
-  const now = new Date();
-  const from = day.format(now) + 'T' + hour.format(now);
-  const until = day.format(new Date(now.getTime() + 7 * 86400000)) + 'T' + hour.format(now);
-  const next = agenda.cargando ? null : agenda.datos?.filter(row => {
-    const start = row.fecha.slice(0, 10) + 'T' + row.hora_inicio.slice(0, 5);
-    return row.estado === 'programada' && start >= from && start < until;
-  });
+  const agenda = useCarga(signal => groupId ? apiFetch('/grupos/' + groupId + '/agenda', { signal }) : Promise.resolve([]), [groupId]);
+  const next = agenda.cargando ? null : agenda.datos;
   return <>
     <header className="page-title">
       <div><h1>Hola, {usuario.nombre?.split(' ')[0]}</h1><p>Organiza tus clases y acompaña el progreso de tus estudiantes.</p></div>
@@ -45,9 +38,10 @@ export default function InicioEducador() {
       <section className="panel"><header className="panel-head"><h2>Próximas clases</h2></header>
         {agenda.cargando ? <p role="status">Cargando agenda…</p> : agenda.error ? <p role="alert">{agenda.error}</p> :
           next?.length ? <div className="session-list">{next.map(row => <article className="session-item" key={row.id}>
-            <time className="date-tile" dateTime={row.fecha}><strong>{row.fecha.slice(8, 10)}</strong></time>
-            <div><strong>{group.programa_nombre} · {group.codigo}</strong><p>{row.fecha} · {row.hora_inicio.slice(0, 5)} – {row.hora_fin.slice(0, 5)} · {group.salon}</p></div>
-            <span className="pill success">Programada</span>
+            <time className="date-tile" dateTime={row.fecha}><strong>{row.fecha.slice(8, 10)}</strong>
+              <small>{month.format(new Date(row.fecha + 'T00:00:00Z'))}</small></time>
+            <div><strong>{row.programa_nombre} · {row.grupo_codigo}</strong><p>{row.fecha} · {row.hora_inicio.slice(0, 5)} – {row.hora_fin.slice(0, 5)} · {row.salon}</p></div>
+            <span className={'pill ' + (row.horario_recurrente ? 'neutral' : 'success')}>{row.horario_recurrente ? 'Horario semanal' : 'Programada'}</span>
           </article>)}</div> : <p className="empty">{group ? 'No hay sesiones próximas para este grupo.' : 'No hay grupos activos asignados.'}</p>}
       </section>
       <section className="panel"><header className="panel-head"><h2>Acciones académicas</h2></header>
