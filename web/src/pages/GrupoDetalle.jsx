@@ -17,6 +17,7 @@ function Data({ result, empty, children }) {
 }
 
 function Pages({ page, setPage, result }) {
+  if (result.error || (!result.cargando && !result.datos?.length && page === 1)) return null;
   return <div className="table-footer"><span>Página {page}</span><div className="pagination">
     <button className="btn secondary" disabled={page === 1 || result.cargando} onClick={() => setPage(page - 1)}>Anterior</button>
     <button className="btn secondary" disabled={result.cargando || result.datos?.length !== pageSize}
@@ -112,7 +113,7 @@ function Tracking({ groupId }) {
       </section>
       <section className="panel table-panel" aria-label="Sesiones registradas">
         <div className="table-tools"><h2>Sesiones</h2>
-          {record.activo ? <button className="btn primary" onClick={() => open({ kind: 'schedule' })}>
+          {record.activo ? <button type="button" className="btn primary" onClick={() => open({ kind: 'schedule' })}>
             <Icon name="plus" /> Programar sesión</button> : <p>El grupo está inactivo.</p>}
         </div>
         <Data result={sessions} empty="No hay sesiones programadas.">{rows => <div className="table-scroll"><table>

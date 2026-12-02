@@ -9,25 +9,55 @@ function Header({ title }) {
 function Footer({ close, busy, label, disabled, danger }) {
   return <footer className="modal-footer">
     <button type="button" className="btn secondary" disabled={busy} onClick={close}>{label ? 'Cancelar' : 'Cerrar'}</button>
-    {label && <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || disabled}>
+    {label && <button type="submit" className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || disabled}>
       {busy ? 'Guardando…' : label}</button>}
   </footer>;
 }
 
 const short = value => value?.slice(0, 5) ?? '';
 const personName = row => row.nombres + ' ' + row.apellidos;
+const horaVacia = () => ({ hora: '', minuto: '00', periodo: 'AM' });
+function separarHora(value) {
+  if (!/^\d{2}:\d{2}$/.test(value ?? '')) return horaVacia();
+  const [hora24, minuto] = value.split(':').map(Number);
+  return { hora: String(hora24 % 12 || 12), minuto: String(minuto).padStart(2, '0'), periodo: hora24 < 12 ? 'AM' : 'PM' };
+}
+function convertirHora({ hora, minuto, periodo }) {
+  if (!hora) return '';
+  const hora24 = Number(hora) % 12 + (periodo === 'PM' ? 12 : 0);
+  return String(hora24).padStart(2, '0') + ':' + minuto;
+}
+function TimePicker({ label, value, onChange }) {
+  function update(key, next) { onChange({ ...value, [key]: next }); }
+  return <fieldset className="time-picker"><legend>{label}</legend>
+    <label><span>Hora</span><select required value={value.hora} onChange={event => update('hora', event.target.value)}>
+      <option value="">--</option>{Array.from({ length: 12 }, (_, index) => String(index + 1)).map(hour =>
+        <option key={hour} value={hour}>{hour}</option>)}
+    </select></label>
+    <label><span>Minutos</span><select required value={value.minuto} onChange={event => update('minuto', event.target.value)}>
+      {Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0')).map(minute =>
+        <option key={minute} value={minute}>{minute}</option>)}
+    </select></label>
+    <label><span>Periodo</span><select value={value.periodo} onChange={event => update('periodo', event.target.value)}>
+      <option value="AM">a. m.</option><option value="PM">p. m.</option>
+    </select></label>
+  </fieldset>;
+}
 
 export function SessionForm({ action, groupId, busy, error, save, close }) {
   const row = action.row;
   const cancel = action.kind === 'cancel';
-  const [form, setForm] = useState({ fecha: row?.fecha?.slice(0, 10) ?? '', horaInicio: short(row?.hora_inicio),
-    horaFin: short(row?.hora_fin), motivoCancelacion: '' });
+  const [form, setForm] = useState({ fecha: row?.fecha?.slice(0, 10) ?? '', horaInicio: separarHora(short(row?.hora_inicio)),
+    horaFin: separarHora(short(row?.hora_fin)), motivoCancelacion: '' });
+  const horaInicio = convertirHora(form.horaInicio);
+  const horaFin = convertirHora(form.horaFin);
+  const horariosValidos = Boolean(horaInicio && horaFin && horaInicio < horaFin);
 
   function submit(event) {
     event.preventDefault();
     if (cancel) return save('/sesiones/' + row.id + '/cancelar', 'PATCH',
       { motivoCancelacion: form.motivoCancelacion.trim() }, 'Sesión cancelada.');
-    const { fecha, horaInicio, horaFin } = form;
+    const { fecha } = form;
     return save(row ? '/sesiones/' + row.id + '/reprogramar' : '/sesiones', row ? 'PATCH' : 'POST',
       { fecha, horaInicio, horaFin, ...(!row && { grupoId }) }, row ? 'Sesión reprogramada.' : 'Sesión programada.');
   }
@@ -35,21 +65,25 @@ export function SessionForm({ action, groupId, busy, error, save, close }) {
   return <form onSubmit={submit}>
     <Header title={cancel ? 'Cancelar sesión' : row ? 'Reprogramar sesión' : 'Programar sesión'} />
     <div className="modal-body">
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">No se pudo guardar la sesión. {error}</p>}
       {cancel ? <>
         <p>{row.fecha} · {short(row.hora_inicio)} – {short(row.hora_fin)}</p>
         <label>Motivo de cancelación<textarea required maxLength={120} value={form.motivoCancelacion}
           onChange={event => setForm({ ...form, motivoCancelacion: event.target.value })} /></label>
-      </> : <div className="form-grid">
-        {[['fecha', 'Fecha', 'date'], ['horaInicio', 'Hora de inicio', 'time'], ['horaFin', 'Hora de fin', 'time']]
-          .map(([key, label, type]) => <label key={key}>{label}
-            <input type={type} required value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} />
-          </label>)}
-        {form.horaFin && form.horaInicio >= form.horaFin && <p>La hora de fin debe ser posterior al inicio.</p>}
+      </> : <div className="form-grid session-form-grid">
+        <p className="muted session-time-hint">Selecciona la hora, los minutos y si corresponde a. m. o p. m.</p>
+        <label>Fecha<input type="date" required value={form.fecha}
+          onChange={e => setForm({ ...form, fecha: e.target.value })} /></label>
+        <TimePicker label="Hora de inicio" value={form.horaInicio}
+          onChange={horaInicio => setForm(previous => ({ ...previous, horaInicio }))} />
+        <TimePicker label="Hora de fin" value={form.horaFin}
+          onChange={horaFin => setForm(previous => ({ ...previous, horaFin }))} />
+        {horaInicio && horaFin && horaInicio >= horaFin &&
+          <p className="form-error" role="alert">La hora de fin debe ser posterior a la hora de inicio.</p>}
       </div>}
     </div>
     <Footer close={close} busy={busy} danger={cancel} label={cancel ? 'Confirmar cancelación' : 'Guardar sesión'}
-      disabled={cancel ? !form.motivoCancelacion.trim() : form.horaInicio >= form.horaFin} />
+      disabled={cancel ? !form.motivoCancelacion.trim() : !form.fecha || !horariosValidos} />
   </form>;
 }
 
