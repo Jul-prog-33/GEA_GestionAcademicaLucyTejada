@@ -95,7 +95,11 @@ router.get('/:grupoId/sesiones', asynchronous(async (req, res) => {
   res.json(await db.all(`SELECT s.*,
     ((s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota')<=now() AS iniciada
     FROM sesiones s WHERE s.grupo_id=$1
-    ORDER BY ((s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota' >= now()) DESC,s.fecha,s.hora_inicio,s.id LIMIT $2 OFFSET $3`,
+    ORDER BY CASE WHEN s.fecha=(now() AT TIME ZONE 'America/Bogota')::date THEN 0
+        WHEN s.fecha>(now() AT TIME ZONE 'America/Bogota')::date THEN 1 ELSE 2 END,
+      CASE WHEN s.fecha >= (now() AT TIME ZONE 'America/Bogota')::date THEN s.fecha END ASC,
+      CASE WHEN s.fecha < (now() AT TIME ZONE 'America/Bogota')::date THEN s.fecha END DESC,
+      s.hora_inicio,s.id LIMIT $2 OFFSET $3`,
   grupoId,q.limite,offset(q)));
 }));
 

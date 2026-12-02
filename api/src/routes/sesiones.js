@@ -23,7 +23,11 @@ router.get('/grupo/:grupoId', autenticar, gestor, asynchronous(async (req, res) 
   const grupoId = validar(idNumero, req.params.grupoId);
   await exigirGrupo(req, grupoId);
   res.json(await db.all(`SELECT * FROM sesiones WHERE grupo_id = $1
-    ORDER BY ((fecha+hora_inicio) AT TIME ZONE 'America/Bogota' >= now()) DESC,fecha,hora_inicio LIMIT 500`, grupoId));
+    ORDER BY CASE WHEN fecha=(now() AT TIME ZONE 'America/Bogota')::date THEN 0
+        WHEN fecha>(now() AT TIME ZONE 'America/Bogota')::date THEN 1 ELSE 2 END,
+      CASE WHEN fecha >= (now() AT TIME ZONE 'America/Bogota')::date THEN fecha END ASC,
+      CASE WHEN fecha < (now() AT TIME ZONE 'America/Bogota')::date THEN fecha END DESC,
+      hora_inicio,id LIMIT 500`, grupoId));
 }));
 
 router.post('/', autenticar, gestor, asynchronous(async (req, res) => {

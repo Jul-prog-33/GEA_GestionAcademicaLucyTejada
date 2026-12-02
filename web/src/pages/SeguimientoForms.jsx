@@ -59,7 +59,8 @@ export function SessionForm({ action, groupId, busy, error, save, close }) {
       { motivoCancelacion: form.motivoCancelacion.trim() }, 'Sesión cancelada.');
     const { fecha } = form;
     return save(row ? '/sesiones/' + row.id + '/reprogramar' : '/sesiones', row ? 'PATCH' : 'POST',
-      { fecha, horaInicio, horaFin, ...(!row && { grupoId }) }, row ? 'Sesión reprogramada.' : 'Sesión programada.');
+      { fecha, horaInicio, horaFin, ...(!row && { grupoId }) },
+      row ? 'Sesión reprogramada; la lista ya está actualizada.' : 'Sesión guardada correctamente; ya aparece en la lista.');
   }
 
   return <form onSubmit={submit}>
