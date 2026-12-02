@@ -50,7 +50,7 @@ router.patch('/lotes/:loteId', asynchronous(async (req, res) => {
   res.json(await corregirLote(req, id, d.filas.map(row => ({ ...row, datos: seleccionarCampos(row.datos) }))));
 }));
 
-router.post('/conciliar/:loteId', autorizarRoles(ROLES.TI), asynchronous(async (req, res) => {
+router.post('/conciliar/:loteId', asynchronous(async (req, res) => {
   res.json(await conciliarLoteStaging(req, validar(lote, req.params.loteId)));
 }));
 

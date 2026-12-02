@@ -28,6 +28,7 @@ function Read({ result, empty, children }) {
 export default function Migracion() {
   const { usuario } = useAuth();
   const ti = usuario?.rol === 'ti';
+  const canReconcile = ti || usuario?.rol === 'administrativo';
   const dialog = useRef(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -130,7 +131,7 @@ export default function Migracion() {
     </section>
     {batch && <section className="panel table-panel">
       <div className="table-tools"><div><h2>Validación del lote</h2><p>{batch.periodo_origen} · {batch.procedencia} · {batch.errores} errores</p></div>
-        {ti && <button className="btn primary" disabled={!batch.validos || Boolean(batch.errores)}
+        {canReconcile && <button className="btn primary" disabled={!batch.validos || Boolean(batch.errores)}
           onClick={() => open({ mode: 'reconcile' })}>Conciliar lote</button>}</div>
       <Read result={issues} empty="No hay errores en esta página.">{rows => <div className="table-scroll"><table>
         <thead><tr><th scope="col">Fila</th><th scope="col">Documento</th><th scope="col">Errores</th><th scope="col">Acciones</th></tr></thead>
