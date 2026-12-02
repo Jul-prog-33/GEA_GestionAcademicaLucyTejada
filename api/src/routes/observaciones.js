@@ -23,13 +23,14 @@ router.get('/grupo/:grupoId',autenticar,autorizarRoles(ROLES.ADMINISTRATIVO,ROLE
  WHERE o.grupo_id=$1 AND ($2::int IS NULL OR o.estudiante_id=$2)
  AND ($5::text IS NULL OR ($5='estudiante' AND e.usuario_id=$6)
    OR ($5='acudiente' AND a.usuario_id=$6 AND e.fecha_nacimiento>current_date-interval '18 years'))
+ AND ($5::text IS DISTINCT FROM 'acudiente' OR o.visible_acudiente)
  ORDER BY fecha DESC,o.id DESC LIMIT $3 OFFSET $4`,
  id,q.estudianteId,q.limite,offset(q),personal ? req.user.rol : null,req.user.id));
 }));
 
 router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async (req, res) => {
   const d = validar(z.object({ estudianteId: idNumero, grupoId: idNumero, fecha: fechaIso.optional(),
-    texto: z.string().trim().min(1).max(4000) }), req.body);
+    texto: z.string().trim().min(1).max(4000), visibleAcudiente: z.boolean().default(false) }), req.body);
   const fecha = d.fecha ?? hoyBogota();
   const observacion = await db.transaction(async () => {
     const { periodo } = await grupoEditable(req, d.grupoId);
@@ -38,7 +39,7 @@ router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async 
       throw new AppError(409, 'El estudiante no tiene una matrícula elegible en el grupo');
     }
     const row = await db.one(`INSERT INTO observaciones (estudiante_id,grupo_id,educador_id,fecha,texto)
-      VALUES ($1,$2,$3,$4,$5) RETURNING *`, d.estudianteId, d.grupoId, req.user.id, fecha, d.texto);
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`, d.estudianteId, d.grupoId, req.user.id, fecha, d.texto, d.visibleAcudiente);
     await auditarGestion(req, 'OBSERVACION_REGISTRADA', 'observacion', row.id);
     return row;
   });

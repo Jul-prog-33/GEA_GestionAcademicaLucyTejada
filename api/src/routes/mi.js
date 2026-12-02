@@ -236,9 +236,9 @@ router.get('/hoja-vida/:estudianteId', autenticar, consultarHistorial, verificar
     FROM observaciones o
     JOIN usuarios u ON u.id = o.educador_id
     JOIN grupos g ON g.id = o.grupo_id
-    WHERE o.estudiante_id = $1
+    WHERE o.estudiante_id = $1 AND ($2::text <> 'acudiente' OR o.visible_acudiente)
     ORDER BY o.fecha DESC, o.id DESC
-  `, estudianteId);
+  `, estudianteId, req.user.rol);
 
   const historico = await db.all(`SELECT h.id,p.nombre AS periodo,g.codigo AS grupo,l.procedencia,
     h.estado,h.nivel,h.presentes,h.ausentes FROM historico_academico h JOIN periodos p ON p.id = h.periodo_id

@@ -8,7 +8,8 @@ import FiltrosAcademicos, { academicFilters } from '../components/FiltrosAcademi
 const limit = 12;
 const statuses = { pendiente: 'En cola', procesando: 'Generando', listo: 'Disponible', fallido: 'Fallido' };
 const detail = [['periodo', 'Periodo'], ['programa', 'Programa'], ['grupo', 'Grupo'], ['estudiante', 'Estudiante'],
-  ['barrio_zona', 'Barrio o zona'], ['estado_matricula', 'Estado'], ['nivel_desempeno', 'Desempeño']];
+  ['barrio_zona', 'Barrio o zona'], ['estado_matricula', 'Estado'], ['nivel_desempeno', 'Desempeño'],
+  ['asistencias', 'Asistencias'], ['ausencias', 'Ausencias'], ['porcentaje_asistencia', '% asistencia']];
 const aggregate = [['panel', 'Sección'], ['indicadores', 'Resumen']];
 
 export default function Reportes() {
@@ -45,7 +46,8 @@ export default function Reportes() {
   }, [active, history.datos, history.recargar]);
 
   function values() {
-    if (assigned) return filters.grupoId ? { grupoId: filters.grupoId } : {};
+    if (assigned) return filters.grupoId ? Object.fromEntries(Object.entries(filters)
+      .filter(([key, value]) => ['grupoId', 'genero', 'barrioZona', 'ciudadOrigen', 'estado'].includes(key) && value.trim())) : {};
     return Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value));
   }
 
@@ -94,6 +96,17 @@ export default function Reportes() {
           {assignedGroups.error && <p role="alert">No se pudieron cargar tus grupos. {assignedGroups.error}</p>}
           {assignedGroups.datos?.length === 0 && !assignedGroups.cargando && <p>No tienes grupos asignados para consultar.</p>}
         </div> : <FiltrosAcademicos value={filters} onChange={setFilters} formLayout periods={periods.datos} programs={programs.datos} />}
+        {assigned && filters.grupoId && <div className="form-grid report-scope-filters" aria-label="Filtros del grupo">
+          <label>Género <select value={filters.genero} onChange={event => setFilters(previous => ({ ...previous, genero: event.target.value }))}>
+            <option value="">Todos</option><option>Femenino</option><option>Masculino</option><option>No binario</option><option>Prefiere no decir</option>
+          </select></label>
+          <label>Barrio o zona <input maxLength={120} value={filters.barrioZona} onChange={event => setFilters(previous => ({ ...previous, barrioZona: event.target.value }))} /></label>
+          <label>Ciudad de origen <input maxLength={120} value={filters.ciudadOrigen} onChange={event => setFilters(previous => ({ ...previous, ciudadOrigen: event.target.value }))} /></label>
+          <label>Estado de matrícula <select value={filters.estado} onChange={event => setFilters(previous => ({ ...previous, estado: event.target.value }))}>
+            <option value="">Todos</option><option value="activa">Activa</option><option value="retirada">Retirada</option>
+            <option value="perdida_cupo">Pérdida de cupo</option><option value="finalizada">Finalizada</option>
+          </select></label>
+        </div>}
         {(periods.error || programs.error) && <p role="alert">{periods.error || programs.error}</p>}
         <div className={'actions' + (assigned ? ' report-actions' : '')}>
           {!strategic && <label>{assigned ? 'Contenido' : 'Tipo de reporte'} <select value={kind} onChange={e => setKind(e.target.value)}>

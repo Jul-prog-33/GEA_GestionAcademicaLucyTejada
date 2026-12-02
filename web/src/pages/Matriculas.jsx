@@ -24,10 +24,10 @@ function useResults(path, filters = {}, revision = 0) {
   return result.url === url && result.revision === revision ? result : { loading: Boolean(url) };
 }
 
-function Results({ result, children }) {
+function Results({ result, children, empty = 'No hay registros para esta búsqueda.' }) {
   if (result.loading) return <p className="empty" role="status">Cargando…</p>;
   if (result.error) return <p className="empty" role="alert">{result.error}</p>;
-  if (!result.rows?.length) return <p className="empty">No hay registros para esta búsqueda.</p>;
+  if (!result.rows?.length) return <p className="empty">{empty}</p>;
   return children(result.rows);
 }
 
@@ -78,8 +78,8 @@ export default function Matriculas() {
   const programs = useResults('/programas', { limite: 100 });
   const enrollments = useResults(administrative || current ? '/matriculas' : null,
     { ...filters, pagina: page, limite: limit, estudianteId: administrative ? '' : current?.id ?? '' }, revision);
-  const offer = useResults(administrative ? null : '/grupos',
-    { activo: 1, buscar: offerSearch.trim(), programaId: offerProgram, pagina: offerPage, limite: limit }, revision);
+  const offer = useResults(administrative || !current ? null : '/grupos',
+    { activo: 1, estudianteId: current?.id ?? '', buscar: offerSearch.trim(), programaId: offerProgram, pagina: offerPage, limite: limit }, revision);
 
   useEffect(() => {
     if (action && !dialog.current.open) dialog.current.showModal();
@@ -141,7 +141,7 @@ export default function Matriculas() {
             <option value="">Todos</option>{programs.rows?.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select></label>
         </div>
-        <Results result={offer}>{rows => <div className="catalog-grid">{rows.map(group => {
+        <Results result={offer} empty={current ? 'No hay grupos disponibles para la edad de este menor y los filtros seleccionados.' : 'Registra o selecciona un menor para consultar grupos elegibles.'}>{rows => <div className="catalog-grid">{rows.map(group => {
           const full = group.cupos_ocupados >= group.cupos;
           const open = group.matricula_abierta;
           return <article key={group.id} className="catalog-card panel">

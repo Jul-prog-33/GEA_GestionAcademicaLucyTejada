@@ -31,6 +31,19 @@ export async function consultarIndicadores(db,filtros) {
       SELECT a.total_registros + coalesce(h.presentes + h.ausentes, 0) AS total_registros,
         a.presentes + coalesce(h.presentes, 0) AS presentes, a.ausentes + coalesce(h.ausentes, 0) AS ausentes
       FROM asistencias_actuales a CROSS JOIN (SELECT sum(presentes) AS presentes, sum(ausentes) AS ausentes FROM filtradas) h
+    ), asistencia_mensual AS (
+      SELECT to_char(date_trunc('month', s.fecha), 'YYYY-MM') AS mes,
+        count(*) FILTER (WHERE a.estado = 'Presente') AS presentes,
+        count(*) FILTER (WHERE a.estado = 'Ausente') AS ausentes,
+        count(*) AS total_registros
+      FROM asistencias a JOIN sesiones s ON s.id = a.sesion_id
+      WHERE s.estado = 'realizada' AND (
+        (a.matricula_id IS NOT NULL AND a.matricula_id IN (SELECT id FROM filtradas))
+        OR (a.matricula_id IS NULL AND (a.estudiante_id::text, s.grupo_id) IN (
+          SELECT participante, grupo_id FROM filtradas WHERE id > 0
+        ))
+      )
+      GROUP BY date_trunc('month', s.fecha)
     ), desempeno AS (
       SELECT count(nivel) AS evaluaciones_registradas,
         round(avg(CASE nivel WHEN 'Bajo' THEN 1 WHEN 'Intermedio' THEN 2 WHEN 'Alto' THEN 3 END), 2) AS promedio_puntaje,
@@ -53,7 +66,12 @@ export async function consultarIndicadores(db,filtros) {
     SELECT json_build_object(
       'matricula', json_build_object('total_matriculas', r.total_matriculas, 'participantes_unicos', r.participantes_unicos, 'activas', r.activas),
       'distribucionGeografica', coalesce((SELECT json_agg(g ORDER BY g.participantes_unicos DESC, g.barrio_zona) FROM geografica g), '[]'),
-      'asistencia', to_jsonb(a) || jsonb_build_object('porcentaje_asistencia', coalesce(round(a.presentes * 100.0 / nullif(a.total_registros,0),2),0)),
+      'asistencia', to_jsonb(a) || jsonb_build_object('porcentaje_asistencia', round(a.presentes * 100.0 / nullif(a.total_registros,0),2)),
+      'asistenciaMensual', coalesce((SELECT json_agg(m ORDER BY m.mes) FROM (
+        SELECT mes, presentes, ausentes, total_registros,
+          round(presentes * 100.0 / nullif(total_registros,0),2) AS porcentaje_asistencia
+        FROM asistencia_mensual
+      ) m), '[]'),
       'desempeno', row_to_json(d),
       'programas', coalesce((SELECT json_agg(p ORDER BY p.cupos_ocupados DESC, p.nombre) FROM programas p), '[]'),
       'permanencia', json_build_object('total', r.total_matriculas, 'permanecen', r.permanecen, 'retirados', r.retirados,

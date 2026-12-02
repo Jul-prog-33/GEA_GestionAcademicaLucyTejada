@@ -10,6 +10,7 @@ import { AppError } from '../errors.js';
 import { auditarGestion, estadoActivo, offset, paginacion } from '../services/gestion.js';
 import { idNumero, textoCorto, validar } from '../validators.js';
 import { consultarAgendaGrupo } from '../services/agendaGrupo.js';
+import { sincronizarSesionesAutomaticas } from '../services/sesionesAutomaticas.js';
 
 const router = express.Router();
 const admin = autorizarRoles(ROLES.ADMINISTRATIVO);
@@ -39,16 +40,27 @@ router.get('/', asynchronous(async (req, res) => {
     throw new AppError(403, 'No tiene acceso a los grupos');
   }
   const q = validar(paginacion.extend({ programaId: idNumero.optional(), periodoId: idNumero.optional(),
+    estudianteId: idNumero.optional(),
     activo: z.enum(['0', '1']).optional() }), req.query);
   const admin = req.user.rol === ROLES.ADMINISTRATIVO;
   const educador = req.user.rol === ROLES.EDUCADOR;
+  let nacimiento = null;
+  if (q.estudianteId !== undefined) {
+    if (req.user.rol !== ROLES.ACUDIENTE) throw new AppError(403, 'Solo el acudiente puede filtrar la oferta por su menor');
+    const estudiante = await db.one(`SELECT e.fecha_nacimiento FROM estudiantes e
+      JOIN acudientes a ON a.id = e.acudiente_id WHERE e.id = $1 AND a.usuario_id = $2
+        AND a.activo = 1 AND e.fecha_nacimiento > current_date - interval '18 years'`, q.estudianteId, req.user.id);
+    if (!estudiante) throw new AppError(403, 'El menor no está vinculado a su cuenta');
+    nacimiento = estudiante.fecha_nacimiento;
+  }
   res.json(await db.all(`${seleccionar} WHERE strpos(lower(g.codigo || ' ' || p.nombre), lower($1)) > 0
     AND ($2::integer IS NULL OR g.programa_id = $2) AND ($3::integer IS NULL OR g.periodo_id = $3)
     AND ($4::integer IS NULL OR g.educador_id = $4) AND ($5::integer IS NULL OR g.activo = $5)
     AND ($6::boolean OR (p.activo = 1 AND u.activo = 1 AND per.estado = 'active'))
+    AND ($9::date IS NULL OR date_part('year', age(per.fecha_inicio, $9::date)) BETWEEN g.edad_minima AND g.edad_maxima)
     ORDER BY g.codigo LIMIT $7 OFFSET $8`,
     q.buscar, q.programaId, q.periodoId, educador ? req.user.id : null,
-    admin || educador ? q.activo : 1, admin || educador, q.limite, offset(q)));
+    admin || educador ? q.activo : 1, admin || educador, q.limite, offset(q), nacimiento));
 }));
 
 export async function exigirGrupo(req, grupoId, { administrar = true } = {}) {
@@ -82,7 +94,8 @@ router.get('/:grupoId/sesiones', asynchronous(async (req, res) => {
   const q = validar(paginacion, req.query);
   res.json(await db.all(`SELECT s.*,
     ((s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota')<=now() AS iniciada
-    FROM sesiones s WHERE s.grupo_id=$1 ORDER BY s.fecha,s.hora_inicio,s.id LIMIT $2 OFFSET $3`,
+    FROM sesiones s WHERE s.grupo_id=$1
+    ORDER BY ((s.fecha+s.hora_inicio) AT TIME ZONE 'America/Bogota' >= now()) DESC,s.fecha,s.hora_inicio,s.id LIMIT $2 OFFSET $3`,
   grupoId,q.limite,offset(q)));
 }));
 
@@ -136,6 +149,7 @@ async function guardar(req, id, datos) {
         horario_texto,edad_minima,edad_maxima,cupos,activo) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, ...valores);
     if (id) await db.run('DELETE FROM horarios_grupo WHERE grupo_id = $1', id);
     for (const h of orden) await db.run('INSERT INTO horarios_grupo (grupo_id,dia,inicio,fin) VALUES ($1,$2,$3,$4)', row.id,h.dia,h.inicio,h.fin);
+    if (!id || cambioAgenda) await sincronizarSesionesAutomaticas(db, row.id);
     await auditarGestion(req, id ? 'GRUPO_ACTUALIZADO' : 'GRUPO_CREADO', 'grupo', row.id);
     const actualizado = await db.one(seleccionar + ' WHERE g.id = $1', row.id);
     if (cambioAgenda) {

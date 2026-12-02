@@ -112,7 +112,7 @@ function Tracking({ groupId }) {
         </div>}</Data>
       </section>
       <section className="panel table-panel" aria-label="Sesiones registradas">
-        <div className="table-tools"><h2>Sesiones</h2>
+        <div className="table-tools"><div><h2>Sesiones</h2><p>Las clases del horario semanal se crean automáticamente. Programa aquí una clase adicional.</p></div>
           {record.activo ? <button type="button" className="btn primary" onClick={() => open({ kind: 'schedule' })}>
             <Icon name="plus" /> Programar sesión</button> : <p>El grupo está inactivo.</p>}
         </div>

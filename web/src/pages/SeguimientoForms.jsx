@@ -213,10 +213,11 @@ export function EvaluationForm({ action, educator, busy, error, save, close }) {
 export function ObservationForm({ action, groupId, busy, error, save, close }) {
   const [text, setText] = useState('');
   const [date, setDate] = useState('');
+  const [visibleAcudiente, setVisibleAcudiente] = useState(false);
   return <form onSubmit={e => {
     e.preventDefault();
     return save('/observaciones', 'POST', { estudianteId: action.row.estudiante_id, grupoId: groupId, texto: text.trim(),
-      ...(date && { fecha: date }) }, 'Observación de ' + personName(action.row) + ' registrada correctamente.');
+      visibleAcudiente, ...(date && { fecha: date }) }, 'Observación de ' + personName(action.row) + ' registrada correctamente.');
   }}>
     <Header title="Nueva observación" />
     <div className="modal-body form-grid">
@@ -224,6 +225,8 @@ export function ObservationForm({ action, groupId, busy, error, save, close }) {
       {error && <p role="alert">{error}</p>}
       <label>Fecha (opcional)<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       <label>Observación<textarea required maxLength={4000} value={text} onChange={e => setText(e.target.value)} /></label>
+      <label className="checkline"><input type="checkbox" checked={visibleAcudiente}
+        onChange={e => setVisibleAcudiente(e.target.checked)} /> Compartir esta observación con el acudiente</label>
     </div>
     <Footer close={close} busy={busy} label="Registrar observación" disabled={!text.trim()} />
   </form>;

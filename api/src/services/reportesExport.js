@@ -7,12 +7,13 @@ import { toCsv } from './csv.js';
 
 const etiquetasPanel = {
   matricula: 'Matrículas', distribucionGeografica: 'Distribución geográfica', asistencia: 'Asistencia',
-  desempeno: 'Desempeño', programas: 'Programas', permanencia: 'Permanencia'
+  asistenciaMensual: 'Asistencia por mes', desempeno: 'Desempeño', programas: 'Programas', permanencia: 'Permanencia'
 };
 const etiquetasIndicador = {
   total_matriculas: 'Matrículas registradas', participantes_unicos: 'Participantes únicos', activas: 'Matrículas activas',
   barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen', ausentes: 'Ausencias', presentes: 'Presentes',
   total_registros: 'Registros de asistencia', porcentaje_asistencia: 'Asistencia', evaluaciones_registradas: 'Evaluaciones registradas',
+  mes: 'Mes',
   promedio_puntaje: 'Promedio de desempeño', nivel_alto: 'Nivel alto', nivel_intermedio: 'Nivel intermedio', nivel_bajo: 'Nivel bajo',
   codigo: 'Código del programa', nombre: 'Programa', total_grupos: 'Grupos', cupos_totales: 'Cupos disponibles',
   matriculas_activas_filtradas: 'Matrículas activas', cupos_ocupados: 'Cupos ocupados', total: 'Total de matrículas',
@@ -50,11 +51,23 @@ export async function consultarDatosReporte(db, filtros = {}, tipo = 'detallado'
       m.barrio_zona,
       m.ciudad_origen,
       m.estado AS estado_matricula,
-      COALESCE(m.nivel, 'Sin evaluar') AS nivel_desempeno
+      COALESCE(m.nivel, 'Sin evaluar') AS nivel_desempeno,
+      COALESCE(asistencia.presentes, m.presentes, 0)::int AS asistencias,
+      COALESCE(asistencia.ausentes, m.ausentes, 0)::int AS ausencias,
+      CASE WHEN COALESCE(asistencia.presentes + asistencia.ausentes, m.presentes + m.ausentes, 0) = 0 THEN NULL
+        ELSE round(COALESCE(asistencia.presentes, m.presentes, 0) * 100.0 /
+          NULLIF(COALESCE(asistencia.presentes + asistencia.ausentes, m.presentes + m.ausentes), 0), 2) END AS porcentaje_asistencia
     FROM matriculas_analiticas m
     JOIN periodos per ON per.id = m.periodo_id
     JOIN grupos g ON g.id = m.grupo_id
     JOIN programas p ON p.id = g.programa_id
+    LEFT JOIN LATERAL (
+      SELECT count(*) FILTER (WHERE a.estado = 'Presente') AS presentes,
+        count(*) FILTER (WHERE a.estado = 'Ausente') AS ausentes
+      FROM asistencias a JOIN sesiones s ON s.id = a.sesion_id
+      WHERE a.estudiante_id::text = m.participante AND s.grupo_id = m.grupo_id
+        AND s.estado = 'realizada'
+    ) asistencia ON m.id > 0
     WHERE ${where}
     ORDER BY per.nombre DESC, p.nombre ASC, m.estudiante ASC, m.id ASC LIMIT 1001
   `, ...params);
@@ -76,7 +89,8 @@ const detalle = [
   ['matricula_id', 'Matrícula', 12], ['periodo', 'Periodo', 16], ['programa', 'Programa', 30],
   ['grupo', 'Grupo', 22], ['estudiante', 'Estudiante', 32], ['genero', 'Género', 20],
   ['barrio_zona', 'Barrio o zona', 24], ['ciudad_origen', 'Ciudad de origen', 24],
-  ['estado_matricula', 'Estado', 16], ['nivel_desempeno', 'Desempeño', 18]
+  ['estado_matricula', 'Estado', 16], ['nivel_desempeno', 'Desempeño', 18],
+  ['asistencias', 'Asistencias', 14], ['ausencias', 'Ausencias', 14], ['porcentaje_asistencia', '% asistencia', 16]
 ];
 
 const columnasReporte = tipo => tipo==='agregado' ? [['panel','Sección',28],['indicadores','Resumen',95]] : detalle;

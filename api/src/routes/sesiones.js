@@ -22,7 +22,8 @@ const programacion = { administrar: true };
 router.get('/grupo/:grupoId', autenticar, gestor, asynchronous(async (req, res) => {
   const grupoId = validar(idNumero, req.params.grupoId);
   await exigirGrupo(req, grupoId);
-  res.json(await db.all('SELECT * FROM sesiones WHERE grupo_id = $1 ORDER BY fecha, hora_inicio LIMIT 500', grupoId));
+  res.json(await db.all(`SELECT * FROM sesiones WHERE grupo_id = $1
+    ORDER BY ((fecha+hora_inicio) AT TIME ZONE 'America/Bogota' >= now()) DESC,fecha,hora_inicio LIMIT 500`, grupoId));
 }));
 
 router.post('/', autenticar, gestor, asynchronous(async (req, res) => {
@@ -32,9 +33,14 @@ router.post('/', autenticar, gestor, asynchronous(async (req, res) => {
     await bloquearOcupacion();
     const { grupo, periodo } = await grupoEditable(req, grupoId, programacion);
     await validarSesion(grupo,periodo,d.fecha,d.horaInicio,d.horaFin);
+    if (await db.one(`SELECT id FROM sesiones WHERE grupo_id=$1 AND fecha=$2 AND estado<>'cancelada'
+      AND hora_inicio < $4 AND hora_fin > $3 LIMIT 1`, grupoId,d.fecha,d.horaInicio,d.horaFin)) {
+      throw new AppError(409, 'Ya existe una sesión en ese horario');
+    }
     const sesion = await db.one('INSERT INTO sesiones (grupo_id,fecha,hora_inicio,hora_fin) VALUES ($1,$2,$3,$4) RETURNING *',
       grupoId, d.fecha, d.horaInicio, d.horaFin);
     await auditarGestion(req, 'SESION_PROGRAMADA', 'sesion', sesion.id);
+    await publicadorEventos.emitir('CAMBIO_HORARIO', { grupo, sesion, db });
     return sesion;
   });
   res.status(201).json(row);
