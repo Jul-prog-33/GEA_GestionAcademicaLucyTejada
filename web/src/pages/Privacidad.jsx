@@ -17,6 +17,8 @@ export default function Privacidad({ management = false }) {
   const [accepted, setAccepted] = useState('');
   const dialog = useRef(null);
   const current = policy.datos;
+  const acceptance = useCarga(signal => current
+    ? apiFetch('/privacidad/aceptacion', { signal }) : Promise.resolve(null), [current?.version]);
 
   useEffect(() => setChecked(false), [current?.version]);
 
@@ -70,7 +72,9 @@ export default function Privacidad({ management = false }) {
     {!management && usuario && current && <section className="panel">
       <header className="panel-head"><h2>Aceptación de la política</h2></header>
       {error && <p role="alert">{error}</p>}
-      {accepted === current.version ? <p role="status">Aceptación registrada para la versión {accepted}.</p> : <form onSubmit={accept}>
+      {acceptance.cargando ? <p role="status">Consultando aceptación…</p>
+        : accepted === current.version || acceptance.datos?.version === current.version
+        ? <p role="status">Aceptación registrada para la versión {current.version}.</p> : <form onSubmit={accept}>
         <label className="checkline"><input type="checkbox" required checked={checked} onChange={e => setChecked(e.target.checked)} />
           Acepto el tratamiento de mis datos según la versión {current.version}.</label>
         <button className="btn primary" disabled={busy || !checked || policy.cargando}>Registrar aceptación</button>

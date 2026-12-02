@@ -134,7 +134,8 @@ export function EvaluationForm({ action, educator, busy, error, save, close }) {
   async function submit(event) {
     event.preventDefault();
     if (!canEdit || !values.nivel) return;
-    const result = await save('/evaluaciones', 'POST', { matriculaId: action.row.matricula_id, ...values }, 'Evaluación guardada.', true);
+    const result = await save('/evaluaciones', 'POST', { matriculaId: action.row.matricula_id, ...values },
+      'Evaluación de ' + personName(action.row) + ' guardada correctamente.', true);
     if (!result) return;
     setDraft(null);
     setPage(1);
@@ -148,14 +149,14 @@ export function EvaluationForm({ action, educator, busy, error, save, close }) {
     <div className="modal-body">
       <p><strong>{personName(action.row)}</strong></p>
       {(error || current.error || history.error) && <p role="alert">{error || current.error || history.error}</p>}
-      {confirmed && <p role="status">Evaluación guardada.</p>}
+      {confirmed && <p role="status">La evaluación de {personName(action.row)} se guardó correctamente.</p>}
       {current.cargando ? <p role="status">Cargando evaluación…</p> : !current.error && <>
         {canEdit ? <div className="form-grid">
-          <label>Nivel <select required value={values.nivel} onChange={e => setDraft({ ...values, nivel: e.target.value })}>
+          <label>Nivel <select required value={values.nivel} onChange={e => { setConfirmed(false); setDraft({ ...values, nivel: e.target.value }); }}>
             <option value="">Selecciona</option><option>Bajo</option><option>Intermedio</option><option>Alto</option>
           </select></label>
           <label>Comentario <textarea maxLength={4000} value={values.comentario}
-            onChange={e => setDraft({ ...values, comentario: e.target.value })} /></label>
+            onChange={e => { setConfirmed(false); setDraft({ ...values, comentario: e.target.value }); }} /></label>
         </div> : <p>{current.datos ? current.datos.nivel + ' · ' + current.datos.comentario : 'Sin evaluación registrada.'}</p>}
       </>}
       <h3>Historial de revisiones</h3>
@@ -181,7 +182,7 @@ export function ObservationForm({ action, groupId, busy, error, save, close }) {
   return <form onSubmit={e => {
     e.preventDefault();
     return save('/observaciones', 'POST', { estudianteId: action.row.estudiante_id, grupoId: groupId, texto: text.trim(),
-      ...(date && { fecha: date }) }, 'Observación registrada.');
+      ...(date && { fecha: date }) }, 'Observación de ' + personName(action.row) + ' registrada correctamente.');
   }}>
     <Header title="Nueva observación" />
     <div className="modal-body form-grid">

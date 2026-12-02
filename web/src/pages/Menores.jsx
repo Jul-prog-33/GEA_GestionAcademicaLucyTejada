@@ -5,7 +5,7 @@ import { useCarga } from '../hooks.js';
 import { Icon } from '../icons.js';
 
 const contact = { nombres: 'Nombres', apellidos: 'Apellidos', telefono: 'Teléfono', direccion: 'Dirección', barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen' };
-const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'N?mero de documento', fecha_nacimiento: 'Fecha de nacimiento' };
+const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'Número de documento', fecha_nacimiento: 'Fecha de nacimiento' };
 function edadActual(fechaNacimiento) {
   const hoy = new Date();
   const nacimiento = new Date(fechaNacimiento + 'T00:00:00');
@@ -15,8 +15,8 @@ function edadActual(fechaNacimiento) {
 const tiposDocumentoMenor = [
   ['TI', 'TI - Tarjeta de identidad'],
   ['RC', 'RC - Registro civil'],
-  ['NUIP', 'NUIP - N?mero ?nico de Identificaci?n Personal'],
-  ['PPT', 'PPT - Permiso por Protecci?n Temporal'],
+  ['NUIP', 'NUIP - Número Único de Identificación Personal'],
+  ['PPT', 'PPT - Permiso por Protección Temporal'],
   ['PEP', 'PEP - Permiso Especial de Permanencia'],
   ['PAS', 'PAS - Pasaporte']
 ];
@@ -85,8 +85,8 @@ export default function Menores() {
       <div className="actions"><button className="btn primary" disabled={!policy.datos || policy.cargando} onClick={() => open()}>
         <Icon name="plus" /> Registrar menor</button></div></header>
     {notice && <p role="status">{notice}</p>}
-    {minors.error && <p role="alert">{minors.error}</p>}
-    {policy.error && <p role="alert">No se pudo cargar la política vigente. {policy.error}</p>}
+    {minors.error && <p className="form-error" role="alert">{minors.error}</p>}
+    {policy.error && <p className="form-error" role="alert">No se pudo cargar la política vigente. {policy.error}</p>}
     {minors.cargando ? <p className="empty" role="status">Cargando menores…</p> :
       minors.datos?.length ? <div className="catalog-grid">{minors.datos.map(person => {
         const current = policy.datos && person.acepto_privacidad_version === policy.datos.version;
@@ -110,7 +110,7 @@ export default function Menores() {
       {action && <form onSubmit={save}>
         <header className="modal-header"><h2 id="minor-dialog">{authorize ? 'Autorizar tratamiento de datos' : action.person ? 'Editar menor' : 'Registrar menor'}</h2></header>
         <div className="modal-body">
-          {error && <p role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
           {authorize ? <p>{action.person.nombres} {action.person.apellidos}</p> : <div className="form-grid">
             {Object.entries(action.person ? contact : { ...identity, ...contact }).map(([key, label]) => <label key={key}>{label}
               {key === 'tipo_doc' ? (

@@ -24,12 +24,19 @@ export default function Reportes() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [applied, setApplied] = useState(null);
-  const periods = useCarga(signal => apiFetch('/periodos?limite=100', { signal }), []);
-  const programs = useCarga(signal => apiFetch('/programas?limite=100', { signal }), []);
+  const assignedGroups = useCarga(signal => assigned
+    ? apiFetch('/reportes/catalogo-grupos?limite=100', { signal }) : Promise.resolve([]), [assigned]);
+  const periods = useCarga(signal => assigned ? Promise.resolve([]) : apiFetch('/periodos?limite=100', { signal }), [assigned]);
+  const programs = useCarga(signal => assigned ? Promise.resolve([]) : apiFetch('/programas?limite=100', { signal }), [assigned]);
   const previewQuery = applied && new URLSearchParams(applied).toString();
   const preview = useCarga(signal => previewQuery ? apiFetch('/reportes?' + previewQuery, { signal }) : Promise.resolve(null), [previewQuery]);
   const history = useCarga(signal => apiFetch('/reportes/trabajos?limite=' + limit + '&pagina=' + page, { signal }), [page]);
   const active = history.datos?.some(job => ['pendiente', 'procesando'].includes(job.estado));
+
+  useEffect(() => {
+    const first = assignedGroups.datos?.[0];
+    if (assigned && first && !filters.grupoId) setFilters(previous => ({ ...previous, grupoId: String(first.id) }));
+  }, [assigned, assignedGroups.datos, filters.grupoId]);
 
   useEffect(() => {
     if (!active) return;
@@ -38,11 +45,12 @@ export default function Reportes() {
   }, [active, history.datos, history.recargar]);
 
   function values() {
+    if (assigned) return filters.grupoId ? { grupoId: filters.grupoId } : {};
     return Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value));
   }
 
   async function generate(formato) {
-    if (busy || (assigned && !filters.grupoId)) return;
+    if (busy || (assigned && (!filters.grupoId || assignedGroups.cargando || assignedGroups.error))) return;
     setError('');
     setNotice('');
     setBusy(true);
@@ -69,21 +77,29 @@ export default function Reportes() {
   const report = preview.cargando ? null : preview.datos;
   const columns = report?.tipo === 'agregado' ? aggregate : detail;
   return <>
-    <header className="page-title"><div><div className="eyebrow">Centro Cultural Lucy Tejada</div><h1>Reportes y exportaciones</h1>
-      <p>Consulta indicadores y descarga documentos generados por GEA.</p></div></header>
+    <header className="page-title"><div><div className="eyebrow">Centro Cultural Lucy Tejada</div><h1>{assigned ? 'Reportes de mis grupos' : 'Reportes y exportaciones'}</h1>
+      <p>{assigned ? 'Consulta el seguimiento académico de los grupos que tienes asignados.' : 'Consulta indicadores y descarga documentos generados por GEA.'}</p></div></header>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="detail-grid">
       <section className="panel">
         <header className="panel-head"><div><h2>Configurar reporte</h2>
-          <p>{strategic ? 'Indicadores agregados de la actividad académica.' : 'Selecciona el alcance académico del reporte.'}</p></div></header>
-        <FiltrosAcademicos value={filters} onChange={setFilters} assigned={assigned} formLayout periods={periods.datos} programs={programs.datos} />
+          <p>{strategic ? 'Indicadores agregados de la actividad académica.' : assigned ? 'El reporte se limita a un grupo que tienes asignado.' : 'Selecciona el alcance académico del reporte.'}</p></div></header>
+        {assigned ? <div className="form-grid">
+          <label>Grupo asignado <select value={filters.grupoId} disabled={assignedGroups.cargando || Boolean(assignedGroups.error)}
+            onChange={event => setFilters({ ...academicFilters, grupoId: event.target.value })}>
+            <option value="">Selecciona un grupo</option>
+            {assignedGroups.datos?.map(group => <option key={group.id} value={group.id}>{group.codigo} · {group.programa_nombre} · {group.periodo}</option>)}
+          </select></label>
+          {assignedGroups.error && <p role="alert">No se pudieron cargar tus grupos. {assignedGroups.error}</p>}
+          {assignedGroups.datos?.length === 0 && !assignedGroups.cargando && <p>No tienes grupos asignados para consultar.</p>}
+        </div> : <FiltrosAcademicos value={filters} onChange={setFilters} formLayout periods={periods.datos} programs={programs.datos} />}
         {(periods.error || programs.error) && <p role="alert">{periods.error || programs.error}</p>}
         <div className="actions">
-          {!strategic && <label>Tipo de reporte <select value={kind} onChange={e => setKind(e.target.value)}>
-            <option value="detallado">Detallado</option><option value="agregado">Agregado</option>
+          {!strategic && <label>{assigned ? 'Contenido' : 'Tipo de reporte'} <select value={kind} onChange={e => setKind(e.target.value)}>
+            <option value="detallado">{assigned ? 'Seguimiento individual' : 'Detallado'}</option><option value="agregado">{assigned ? 'Resumen del grupo' : 'Agregado'}</option>
           </select></label>}
-          <button className="btn secondary" disabled={assigned && !filters.grupoId}
+          <button className="btn secondary" disabled={assigned && (!filters.grupoId || assignedGroups.cargando || Boolean(assignedGroups.error))}
             onClick={() => setApplied({ ...values(), tipo: kind })}>Consultar vista previa</button>
         </div>
         <fieldset className="export-formats">
@@ -94,8 +110,8 @@ export default function Reportes() {
               <Icon name="file" /> {item.toUpperCase()}</button>)}
           </div>
         </fieldset>
-        <button className="btn primary" disabled={busy || (assigned && !filters.grupoId)} onClick={() => generate(format)}>
-          <Icon name="download" /> {busy ? 'Solicitando…' : 'Solicitar reporte'}
+        <button className="btn primary" disabled={busy || (assigned && (!filters.grupoId || assignedGroups.cargando || Boolean(assignedGroups.error)))} onClick={() => generate(format)}>
+          <Icon name="download" /> {busy ? 'Generando…' : assigned ? 'Generar reporte' : 'Solicitar reporte'}
         </button>
       </section>
       <section className="panel">

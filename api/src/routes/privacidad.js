@@ -17,6 +17,13 @@ router.get('/vigente', asynchronous(async (_req, res) => {
   res.json({ ...politica, contenido_html: sanitizeHtml(politica.contenido_html) });
 }));
 
+router.get('/aceptacion', autenticar, asynchronous(async (req, res) => {
+  const aceptacion = await db.one(`SELECT a.version FROM aceptaciones_privacidad a
+    JOIN politicas_privacidad p ON p.version=a.version AND p.vigente=1
+    WHERE a.usuario_id=$1 LIMIT 1`, req.user.id);
+  res.json({ version: aceptacion?.version ?? null });
+}));
+
 router.post('/', autenticar, autorizarRoles(ROLES.TI), asynchronous(async (req, res) => {
   const { version, titulo, contenidoHtml } = validar(z.object({ version: textoCorto, titulo: textoCorto,
     contenidoHtml: z.string().trim().min(1).max(50000) }), req.body);

@@ -52,6 +52,7 @@ async function guardarAutorizacion(req, id, acudienteId, version) {
   }
   const inserted = await db.run(`INSERT INTO autorizaciones_menor (estudiante_id,acudiente_id,version)
     VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,id,acudienteId,version);
+  await db.run('UPDATE estudiantes SET acepto_privacidad_version=$1 WHERE id=$2 AND acudiente_id=$3',version,id,acudienteId);
   if (inserted.rowCount) await auditarGestion(req,'AUTORIZACION_MENOR','estudiante',id,{ version });
 }
 
