@@ -38,7 +38,7 @@ router.post('/', autenticar, autorizarRoles(ROLES.EDUCADOR), asynchronous(async 
     if (!await db.one("SELECT id FROM matriculas WHERE estudiante_id = $1 AND grupo_id = $2 AND estado <> 'retirada' LIMIT 1 FOR SHARE", d.estudianteId, d.grupoId)) {
       throw new AppError(409, 'El estudiante no tiene una matrícula elegible en el grupo');
     }
-    const row = await db.one(`INSERT INTO observaciones (estudiante_id,grupo_id,educador_id,fecha,texto)
+    const row = await db.one(`INSERT INTO observaciones (estudiante_id,grupo_id,educador_id,fecha,texto,visible_acudiente)
       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`, d.estudianteId, d.grupoId, req.user.id, fecha, d.texto, d.visibleAcudiente);
     await auditarGestion(req, 'OBSERVACION_REGISTRADA', 'observacion', row.id);
     return row;
