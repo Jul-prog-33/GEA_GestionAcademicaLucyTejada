@@ -134,16 +134,42 @@ router.get('/estudiantes/:estudianteId/sesiones', autenticar, miPerfil,
   verificarPropiedadEstudiante(req => req.params.estudianteId), asynchronous(async (req, res) => {
     const estudianteId = Number(req.params.estudianteId);
     const sesiones = await db.all(`
-      SELECT s.id, s.fecha, to_char(s.hora_inicio, 'HH24:MI') AS hora_inicio,
-        to_char(s.hora_fin, 'HH24:MI') AS hora_fin, g.codigo AS grupo_codigo, g.salon,
-        p.nombre AS programa_nombre
-      FROM sesiones s JOIN grupos g ON g.id = s.grupo_id JOIN programas p ON p.id = g.programa_id
-      WHERE s.estado = 'programada' AND g.activo = 1
-        AND s.fecha + s.hora_inicio >= (now() AT TIME ZONE 'America/Bogota')
-        AND s.fecha + s.hora_inicio < (now() AT TIME ZONE 'America/Bogota') + interval '7 days'
-        AND EXISTS (SELECT 1 FROM matriculas m
-          WHERE m.estudiante_id = $1 AND m.grupo_id = s.grupo_id AND m.estado = 'activa')
-      ORDER BY s.fecha, s.hora_inicio, s.id LIMIT 100
+      WITH estudiante_grupos AS (
+        SELECT g.id AS grupo_id, g.codigo, g.salon, p.nombre AS programa_nombre,
+          per.fecha_inicio, per.fecha_fin
+        FROM matriculas m JOIN grupos g ON g.id=m.grupo_id JOIN programas p ON p.id=g.programa_id
+        JOIN periodos per ON per.id=g.periodo_id
+        WHERE m.estudiante_id=$1 AND m.estado='activa' AND g.activo=1
+      ), fechas AS (
+        SELECT eg.*, d::date AS fecha FROM estudiante_grupos eg
+        CROSS JOIN LATERAL generate_series(
+          GREATEST((now() AT TIME ZONE 'America/Bogota')::date, eg.fecha_inicio)::timestamp,
+          LEAST((now() AT TIME ZONE 'America/Bogota')::date + 7, eg.fecha_fin)::timestamp,
+          interval '1 day') AS gs(d)
+      ), agenda AS (
+        SELECT s.id, s.fecha, s.hora_inicio, s.hora_fin, g.codigo AS grupo_codigo, g.salon,
+          p.nombre AS programa_nombre
+        FROM sesiones s JOIN grupos g ON g.id=s.grupo_id JOIN programas p ON p.id=g.programa_id
+        WHERE s.estado='programada' AND g.activo=1
+          AND EXISTS (SELECT 1 FROM matriculas m WHERE m.estudiante_id=$1 AND m.grupo_id=s.grupo_id AND m.estado='activa')
+          AND s.fecha + s.hora_inicio >= (now() AT TIME ZONE 'America/Bogota')
+          AND s.fecha + s.hora_inicio < (now() AT TIME ZONE 'America/Bogota') + interval '7 days'
+        UNION ALL
+        SELECT -(((f.grupo_id::bigint * 1000000) + (f.fecha - DATE '2000-01-01')) % 2147483647)::int,
+          f.fecha, h.inicio, h.fin, f.codigo, f.salon, f.programa_nombre
+        FROM fechas f JOIN horarios_grupo h ON h.grupo_id=f.grupo_id
+          AND h.dia=extract(isodow FROM f.fecha)
+        WHERE (f.fecha + h.inicio) >= (now() AT TIME ZONE 'America/Bogota')
+          AND (f.fecha + h.inicio) < (now() AT TIME ZONE 'America/Bogota') + interval '7 days'
+          AND NOT EXISTS (SELECT 1 FROM sesiones s WHERE s.grupo_id=f.grupo_id
+            AND coalesce(s.fecha_recurrencia,s.fecha)=f.fecha
+            AND coalesce(s.inicio_recurrencia,s.hora_inicio)=h.inicio
+            AND coalesce(s.fin_recurrencia,s.hora_fin)=h.fin)
+      )
+      SELECT id, fecha, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+        to_char(hora_fin, 'HH24:MI') AS hora_fin, grupo_codigo, salon, programa_nombre
+      FROM agenda
+      ORDER BY fecha, hora_inicio, id LIMIT 100
     `, estudianteId);
     res.json(sesiones);
   }));

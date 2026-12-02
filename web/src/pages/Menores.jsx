@@ -6,6 +6,12 @@ import { Icon } from '../icons.js';
 
 const contact = { nombres: 'Nombres', apellidos: 'Apellidos', telefono: 'Teléfono', direccion: 'Dirección', barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen' };
 const identity = { tipo_doc: 'Tipo de documento', numero_doc: 'N?mero de documento', fecha_nacimiento: 'Fecha de nacimiento' };
+function edadActual(fechaNacimiento) {
+  const hoy = new Date();
+  const nacimiento = new Date(fechaNacimiento + 'T00:00:00');
+  return hoy.getFullYear() - nacimiento.getFullYear()
+    - (hoy.getMonth() < nacimiento.getMonth() || (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate()) ? 1 : 0);
+}
 const tiposDocumentoMenor = [
   ['TI', 'TI - Tarjeta de identidad'],
   ['RC', 'RC - Registro civil'],
@@ -90,6 +96,7 @@ export default function Menores() {
             <span className={'pill ' + (current ? 'success' : 'neutral')}>
               {current ? 'Autorización vigente' : policy.datos ? 'Autorización pendiente' : 'Política no disponible'}</span>
           </header>
+          <p>Edad actual: {edadActual(person.fecha_nacimiento)} años</p>
           <div className="actions">
             <Link className="btn ghost" to={'/hoja-vida/' + person.id}>Hoja de vida</Link>
             <Link className="btn ghost" to={'/matriculas?menor=' + person.id}>Oferta y matrícula</Link>
