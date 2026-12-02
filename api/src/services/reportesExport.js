@@ -52,11 +52,13 @@ export async function consultarDatosReporte(db, filtros = {}, tipo = 'detallado'
       m.ciudad_origen,
       m.estado AS estado_matricula,
       COALESCE(m.nivel, 'Sin evaluar') AS nivel_desempeno,
-      COALESCE(asistencia.presentes, m.presentes, 0)::int AS asistencias,
-      COALESCE(asistencia.ausentes, m.ausentes, 0)::int AS ausencias,
-      CASE WHEN COALESCE(asistencia.presentes + asistencia.ausentes, m.presentes + m.ausentes, 0) = 0 THEN NULL
-        ELSE round(COALESCE(asistencia.presentes, m.presentes, 0) * 100.0 /
-          NULLIF(COALESCE(asistencia.presentes + asistencia.ausentes, m.presentes + m.ausentes), 0), 2) END AS porcentaje_asistencia
+      (CASE WHEN m.id < 0 THEN COALESCE(m.presentes, 0) ELSE COALESCE(asistencia.presentes, 0) END)::int AS asistencias,
+      (CASE WHEN m.id < 0 THEN COALESCE(m.ausentes, 0) ELSE COALESCE(asistencia.ausentes, 0) END)::int AS ausencias,
+      CASE WHEN (CASE WHEN m.id < 0 THEN COALESCE(m.presentes, 0) + COALESCE(m.ausentes, 0)
+        ELSE COALESCE(asistencia.presentes, 0) + COALESCE(asistencia.ausentes, 0) END) = 0 THEN NULL
+        ELSE round((CASE WHEN m.id < 0 THEN COALESCE(m.presentes, 0) ELSE COALESCE(asistencia.presentes, 0) END) * 100.0 /
+          NULLIF(CASE WHEN m.id < 0 THEN COALESCE(m.presentes, 0) + COALESCE(m.ausentes, 0)
+            ELSE COALESCE(asistencia.presentes, 0) + COALESCE(asistencia.ausentes, 0) END, 0), 2) END AS porcentaje_asistencia
     FROM matriculas_analiticas m
     JOIN periodos per ON per.id = m.periodo_id
     JOIN grupos g ON g.id = m.grupo_id
