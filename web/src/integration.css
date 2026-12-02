@@ -39,6 +39,39 @@ dialog::backdrop { background: #173b3866; }
 .export-formats { border: 0; margin: 16px 0; padding: 0; }
 .export-formats legend { font-weight: 650; margin-bottom: 10px; }
 
+/* Keep the class details and status badge in separate, responsive columns. */
+.session-item {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.session-item > .date-tile { grid-column: 1; }
+.session-item > div:not(.date-tile) { grid-column: 2; min-width: 0; }
+.session-item > .pill { grid-column: 3; justify-self: end; }
+.session-item strong,
+.session-item p { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .session-item {
+    grid-template-columns: 49px minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+  .session-item > .date-tile {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .session-item > div:not(.date-tile) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .session-item > .pill {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
 /* Alineación de formularios en modales y horario semanal */
 .form-grid {
   display: grid;
