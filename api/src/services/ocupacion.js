@@ -27,13 +27,14 @@ export async function validarOcupacion({ salonId, grupoId, desde, hasta, dia, in
   WHERE g.salon_id=$1 AND g.activo=1 AND p.estado<>'closed' AND s.estado<>'cancelada'
     AND s.fecha BETWEEN $2::date AND $3::date AND extract(isodow FROM s.fecha)=$4
     AND s.hora_inicio<$6::time AND s.hora_fin>$5::time AND s.id IS DISTINCT FROM $8::int
-    AND (NOT $9::boolean OR (g.id IS DISTINCT FROM $7::int AND NOT EXISTS (
+    AND g.id IS DISTINCT FROM $7::int
+    AND (NOT $9::boolean OR NOT EXISTS (
       SELECT 1 FROM sesiones ex WHERE ex.grupo_id=$7
         AND (ex.fecha_recurrencia IS NOT NULL OR ex.estado='cancelada')
         AND coalesce(ex.fecha_recurrencia,ex.fecha)=s.fecha
         AND coalesce(ex.inicio_recurrencia,ex.hora_inicio)=$5::time
         AND coalesce(ex.fin_recurrencia,ex.hora_fin)=$6::time
-    ))) LIMIT 1`,
+    )) LIMIT 1`,
     salonId,desde,hasta,dia,inicio,fin,grupoId,sesionId,recurrente);
   if (conflicto) throw new AppError(409,'El salón ya está ocupado en esa franja');
 }

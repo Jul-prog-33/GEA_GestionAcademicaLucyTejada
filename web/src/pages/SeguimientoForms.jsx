@@ -65,7 +65,6 @@ export function SessionForm({ action, groupId, busy, error, save, close }) {
   return <form onSubmit={submit}>
     <Header title={cancel ? 'Cancelar sesión' : row ? 'Reprogramar sesión' : 'Programar sesión'} />
     <div className="modal-body">
-      {error && <p className="form-error" role="alert">No se pudo guardar la sesión. {error}</p>}
       {cancel ? <>
         <p>{row.fecha} · {short(row.hora_inicio)} – {short(row.hora_fin)}</p>
         <label>Motivo de cancelación<textarea required maxLength={120} value={form.motivoCancelacion}
@@ -81,6 +80,7 @@ export function SessionForm({ action, groupId, busy, error, save, close }) {
         {horaInicio && horaFin && horaInicio >= horaFin &&
           <p className="form-error" role="alert">La hora de fin debe ser posterior a la hora de inicio.</p>}
       </div>}
+      {error && <p className="form-error" role="alert">No se pudo guardar la sesión. {error}</p>}
     </div>
     <Footer close={close} busy={busy} danger={cancel} label={cancel ? 'Confirmar cancelación' : 'Guardar sesión'}
       disabled={cancel ? !form.motivoCancelacion.trim() : !form.fecha || !horariosValidos} />
