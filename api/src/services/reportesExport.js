@@ -5,12 +5,33 @@ import { AppError } from '../errors.js';
 import { filtrarAcademico } from './filtrosAcademicos.js';
 import { toCsv } from './csv.js';
 
+const etiquetasPanel = {
+  matricula: 'Matrículas', distribucionGeografica: 'Distribución geográfica', asistencia: 'Asistencia',
+  desempeno: 'Desempeño', programas: 'Programas', permanencia: 'Permanencia'
+};
+const etiquetasIndicador = {
+  total_matriculas: 'Matrículas registradas', participantes_unicos: 'Participantes únicos', activas: 'Matrículas activas',
+  barrio_zona: 'Barrio o zona', ciudad_origen: 'Ciudad de origen', ausentes: 'Ausencias', presentes: 'Presentes',
+  total_registros: 'Registros de asistencia', porcentaje_asistencia: 'Asistencia', evaluaciones_registradas: 'Evaluaciones registradas',
+  promedio_puntaje: 'Promedio de desempeño', nivel_alto: 'Nivel alto', nivel_intermedio: 'Nivel intermedio', nivel_bajo: 'Nivel bajo',
+  codigo: 'Código del programa', nombre: 'Programa', total_grupos: 'Grupos', cupos_totales: 'Cupos disponibles',
+  matriculas_activas_filtradas: 'Matrículas activas', cupos_ocupados: 'Cupos ocupados', total: 'Total de matrículas',
+  permanecen: 'Continúan', retirados: 'Retirados', perdida_cupo: 'Pérdida de cupo', tasa_permanencia: 'Permanencia'
+};
+function detalleIndicadores(row) {
+  return Object.entries(row).filter(([clave]) => clave !== 'id').map(([clave, valor]) => {
+    const etiqueta = etiquetasIndicador[clave] ?? clave.replaceAll('_', ' ');
+    const numero = typeof valor === 'number' ? valor.toLocaleString('es-CO', { maximumFractionDigits: 2 }) : (valor ?? 'Sin datos');
+    const porcentaje = ['porcentaje_asistencia', 'tasa_permanencia'].includes(clave);
+    return etiqueta + ': ' + numero + (porcentaje ? ' %' : '');
+  }).join(' · ');
+}
+
 export async function consultarDatosReporte(db, filtros = {}, tipo = 'detallado') {
   if (tipo === 'agregado') {
     const paneles=await consultarIndicadores(db,filtros);
     const filas=Object.entries(paneles).flatMap(([panel,datos]) => (Array.isArray(datos)?datos:[datos])
-      .map(row => ({ panel, indicadores:Object.entries(row).filter(([clave]) => clave!=='id')
-        .map(([clave,valor]) => clave+': '+(valor ?? '—')).join(' · ') })));
+      .map(row => ({ panel: etiquetasPanel[panel] ?? panel, indicadores: detalleIndicadores(row) })));
     if (filas.length>1000) throw new AppError(422,'Reduzca el alcance del reporte');
     return { tipo, resumen:{ totalRegistros:paneles.matricula.total_matriculas,
       participantesUnicos:paneles.matricula.participantes_unicos },filas,paneles };
@@ -58,7 +79,7 @@ const detalle = [
   ['estado_matricula', 'Estado', 16], ['nivel_desempeno', 'Desempeño', 18]
 ];
 
-const columnasReporte = tipo => tipo==='agregado' ? [['panel','Panel',28],['indicadores','Indicadores',95]] : detalle;
+const columnasReporte = tipo => tipo==='agregado' ? [['panel','Sección',28],['indicadores','Resumen',95]] : detalle;
 
 export function generarCSV(filas,tipo) {
   const columnas=columnasReporte(tipo);
