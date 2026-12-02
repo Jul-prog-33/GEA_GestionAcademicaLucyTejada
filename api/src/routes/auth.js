@@ -237,14 +237,14 @@ router.post('/invitacion/verificar', asynchronous(async (req, res) => {
     FROM usuarios WHERE lower(correo) = $1
   `, correo);
   if (!user || user.verificado_en || !user.debe_cambiar_clave) {
-    throw new AppError(400, 'No encontramos una invitaci?n pendiente vigente para ese correo');
+    throw new AppError(400, 'No encontramos una invitación pendiente vigente para ese correo');
   }
   if (!token) {
     const vigente = await db.one(
       "SELECT 1 FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = 'activacion' AND vence_en > now() LIMIT 1",
       user.id
     );
-    if (!vigente) throw new AppError(400, 'La invitaci?n expir? o no tiene un c?digo activo');
+    if (!vigente) throw new AppError(400, 'La invitación expiró o no tiene un código activo');
     return res.json({ ok: true, paso: 'codigo', correo: user.correo });
   }
   const credencial = await db.one(
@@ -252,7 +252,7 @@ router.post('/invitacion/verificar', asynchronous(async (req, res) => {
     user.id,
     huella(token)
   );
-  if (!credencial) throw new AppError(400, 'C?digo inv?lido o expirado para este correo');
+  if (!credencial) throw new AppError(400, 'Código inválido o expirado para este correo');
   return res.json({ ok: true, paso: 'clave', correo: user.correo });
 }));
 
@@ -270,7 +270,7 @@ for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'r
         await db.one('SELECT id FROM acudientes WHERE usuario_id=$1 FOR UPDATE',credencial.usuario_id);
       }
       const user = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', credencial.usuario_id);
-      if (correo && user.correo.toLowerCase() !== correo) throw new AppError(400, 'El c?digo no corresponde al correo indicado');
+      if (correo && user.correo.toLowerCase() !== correo) throw new AppError(400, 'El código no corresponde al correo indicado');
       const usada = await db.run('DELETE FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now()', digest);
       if (!usada.rowCount || (!user.activo && user.verificado_en)) throw new AppError(400, 'Código inválido o expirado');
       if (proposito === 'activacion') {

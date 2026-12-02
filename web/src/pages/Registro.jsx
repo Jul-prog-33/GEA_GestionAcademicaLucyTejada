@@ -93,7 +93,7 @@ export default function Registro({ modoInicial = "registro" }) {
         });
         if (resVer?.correo) cambiar('correo', resVer.correo);
         setPasoInvitacion(2);
-        setMensaje('Correo verificado. Ingresa el c?digo enviado a tu bandeja de entrada.');
+        setMensaje('Correo verificado. Ingresa el código enviado a tu bandeja de entrada.');
       } catch (err) {
         setError(err.message);
       } finally {
@@ -110,7 +110,7 @@ export default function Registro({ modoInicial = "registro" }) {
           body: { correo: (correo || '').trim(), token: (token || '').trim() }
         });
         setPasoInvitacion(3);
-        setMensaje('C?digo v?lido. Ahora define tu nueva contrase?a.');
+        setMensaje('Código v?lido. Ahora define tu nueva contraseña.');
       } catch (err) {
         setError(err.message);
       } finally {
@@ -127,13 +127,13 @@ export default function Registro({ modoInicial = "registro" }) {
       const tel = (perfil.telefono || '').trim();
       if (perfil.tipo_doc === 'PAS') {
         if (!/^[A-Za-z0-9]{5,20}$/.test(doc)) {
-          nuevosErrores.numero_doc = 'El pasaporte debe tener entre 5 y 20 caracteres alfanum?ricos sin espacios.';
+          nuevosErrores.numero_doc = 'El pasaporte debe tener entre 5 y 20 caracteres alfanuméricos sin espacios.';
         }
       } else if (!/^\d{6,15}$/.test(doc)) {
-        nuevosErrores.numero_doc = 'El n?mero de documento debe contener solo d?gitos (entre 6 y 15 n?meros).';
+        nuevosErrores.numero_doc = 'El n?mero de documento debe contener solo dígitos (entre 6 y 15 números).';
       }
       if (!/^\d{7,15}$/.test(tel)) {
-        nuevosErrores.telefono = 'El tel?fono debe contener solo d?gitos (entre 7 y 15 n?meros).';
+        nuevosErrores.telefono = 'El tel?fono debe contener solo dígitos (entre 7 y 15 números).';
       }
       if (Object.keys(nuevosErrores).length > 0) {
         setErroresCampo(nuevosErrores);
@@ -148,7 +148,7 @@ export default function Registro({ modoInicial = "registro" }) {
       return;
     }
     if (necesitaClave && clave !== confirmar) {
-      setErroresCampo({ confirmar: 'La confirmaci?n no coincide con la contrase?a' });
+      setErroresCampo({ confirmar: 'La confirmación no coincide con la contraseña' });
       enfocarCampo('confirmar');
       return;
     }
@@ -156,7 +156,7 @@ export default function Registro({ modoInicial = "registro" }) {
     setEnviando(true);
     try {
       if (modo === 'registro') {
-        if (!politica || !perfil.aceptaPrivacidad) throw new Error('Acepte la pol?tica de privacidad vigente');
+        if (!politica || !perfil.aceptaPrivacidad) throw new Error('Acepte la política de privacidad vigente');
         if (perfil.rol === 'acudiente') delete perfil.genero;
         const resReg = await apiFetch('/auth/registro', { method: 'POST', body: { ...perfil, correo, clave, version: politica.version } });
         ver('activar');
@@ -172,7 +172,7 @@ export default function Registro({ modoInicial = "registro" }) {
         });
         cambiar('token', ''); cambiar('clave', ''); cambiar('confirmar', '');
         setPasoInvitacion(1);
-        setMensaje('Cuenta activada. Ya puede iniciar sesi?n.');
+        setMensaje('Cuenta activada. Ya puede iniciar sesión.');
       } else if (modo === 'recuperar') {
         const resRec = await apiFetch('/auth/recuperar', { method: 'POST', body: { correo } });
         if (resRec?.codigoSimulado) cambiar('token', resRec.codigoSimulado);
@@ -180,7 +180,7 @@ export default function Registro({ modoInicial = "registro" }) {
       } else {
         await apiFetch('/auth/restablecer', { method: 'POST', body: { token, clave } });
         cambiar('token', ''); cambiar('clave', ''); cambiar('confirmar', '');
-        setMensaje('Contrase?a actualizada. Ya puede iniciar sesi?n.');
+        setMensaje('Contrase?a actualizada. Ya puede iniciar sesión.');
       }
     } catch (err) {
       setError(err.message);
@@ -190,7 +190,7 @@ export default function Registro({ modoInicial = "registro" }) {
     }
   }
 
-  const titulos = { registro: 'Crear cuenta', activar: 'Activar cuenta', invitacion: 'Aceptar invitaci?n', recuperar: 'Solicitar c?digo', restablecer: 'Restablecer contrase?a' };
+  const titulos = { registro: 'Crear cuenta', activar: 'Activar cuenta', invitacion: 'Aceptar invitación', recuperar: 'Solicitar código', restablecer: 'Restablecer contraseña' };
   const mostrarCampo = ([campo]) => modo === 'registro'
     || (modo === 'recuperar' && campo === 'correo')
     || (modo === 'invitacion' && pasoInvitacion === 1 && campo === 'correo')
@@ -200,7 +200,7 @@ export default function Registro({ modoInicial = "registro" }) {
   const textoBotonSubmit = enviando
     ? (modo === 'invitacion' ? 'Verificando...' : 'Procesando...')
     : modo === 'invitacion'
-      ? (pasoInvitacion === 1 ? 'Continuar' : pasoInvitacion === 2 ? 'Verificar c?digo' : 'Aceptar invitaci?n')
+      ? (pasoInvitacion === 1 ? 'Continuar' : pasoInvitacion === 2 ? 'Verificar código' : 'Aceptar invitación')
       : titulos[modo];
 
   return (
@@ -220,9 +220,9 @@ export default function Registro({ modoInicial = "registro" }) {
           <div>
             <p style={{ fontWeight: 600, marginBottom: '0.25rem' }}>Paso {pasoInvitacion} de 3</p>
             <p style={{ marginTop: 0 }}>
-              {pasoInvitacion === 1 && 'Ingresa el correo electr?nico al que recibiste la invitaci?n.'}
-              {pasoInvitacion === 2 && <>Ingresa el c?digo de verificaci?n enviado a <strong>{form.correo}</strong>.</>}
-              {pasoInvitacion === 3 && <>Crea una contrase?a segura para activar la cuenta de <strong>{form.correo}</strong>.</>}
+              {pasoInvitacion === 1 && 'Ingresa el correo electrónico al que recibiste la invitación.'}
+              {pasoInvitacion === 2 && <>Ingresa el código de verificaci?n enviado a <strong>{form.correo}</strong>.</>}
+              {pasoInvitacion === 3 && <>Crea una contraseña segura para activar la cuenta de <strong>{form.correo}</strong>.</>}
             </p>
             {pasoInvitacion > 1 && (
               <button
@@ -235,7 +235,7 @@ export default function Registro({ modoInicial = "registro" }) {
                   setPasoInvitacion(pasoInvitacion === 3 ? 2 : 1);
                 }}
               >
-                {pasoInvitacion === 3 ? 'Volver al c?digo' : 'Cambiar correo'}
+                {pasoInvitacion === 3 ? 'Volver al código' : 'Cambiar correo'}
               </button>
             )}
           </div>
@@ -256,7 +256,7 @@ export default function Registro({ modoInicial = "registro" }) {
                 type={tipo}
                 required
                 inputMode={campo === 'numero_doc' && form.tipo_doc !== 'PAS' ? 'numeric' : campo === 'telefono' ? 'tel' : undefined}
-                placeholder={campo === 'numero_doc' ? (form.tipo_doc === 'PAS' ? 'Ej. AB123456' : 'Ej. 1088300400 (solo n?meros)') : undefined}
+                placeholder={campo === 'numero_doc' ? (form.tipo_doc === 'PAS' ? 'Ej. AB123456' : 'Ej. 1088300400 (solo números)') : undefined}
                 autoComplete={tipo === "password" ? "new-password" : undefined}
                 value={form[campo] ?? ''}
                 onChange={e => cambiar(campo, e.target.value)}
@@ -276,7 +276,7 @@ export default function Registro({ modoInicial = "registro" }) {
         ))}
         {modo === 'registro' && <>
           {form.rol === 'estudiante' && <>
-            <label htmlFor="r-genero">G?nero</label>
+            <label htmlFor="r-genero">Género</label>
             <select id="r-genero" required value={form.genero} onChange={e => cambiar('genero', e.target.value)}>
               <option value="">Seleccione</option>
               {generos.map(g => <option key={g}>{g}</option>)}
@@ -284,12 +284,12 @@ export default function Registro({ modoInicial = "registro" }) {
           </>}
           <label><input type="checkbox" required checked={form.aceptaPrivacidad}
             onChange={e => cambiar('aceptaPrivacidad', e.target.checked)} />
-            Acepto la pol?tica de privacidad vigente {politica?.version}
+            Acepto la política de privacidad vigente {politica?.version}
           </label>
-          <Link to="/privacidad" target="_blank" rel="noreferrer">Consultar pol?tica</Link>
+          <Link to="/privacidad" target="_blank" rel="noreferrer">Consultar política</Link>
         </>}
         {(['activar','restablecer'].includes(modo) || (modo === 'invitacion' && pasoInvitacion === 2)) && <>
-          <label htmlFor="r-token">C?digo enviado por correo</label>
+          <label htmlFor="r-token">Código enviado por correo</label>
           <input id="r-token" required autoComplete="one-time-code" value={form.token ?? ''} onChange={e => cambiar('token', e.target.value.trim())} />
         </>}
         <button className="btn primary full" type="submit" disabled={enviando || (modo === 'registro' && !politica)}>{textoBotonSubmit}</button>
