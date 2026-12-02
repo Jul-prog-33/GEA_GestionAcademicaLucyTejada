@@ -230,10 +230,36 @@ router.post('/recuperar', asynchronous(async (req, res) => {
   res.status(202).json({ ok: true, ...(res.locals.codigoSimulado ? { codigoSimulado: res.locals.codigoSimulado } : {}) });
 }));
 
+router.post('/invitacion/verificar', asynchronous(async (req, res) => {
+  const { correo, token } = validar(z.object({ correo: correoValido, token: tokenSchema.optional() }), req.body);
+  const user = await db.one(`
+    SELECT id, correo, nombres, apellidos, activo, verificado_en, debe_cambiar_clave
+    FROM usuarios WHERE lower(correo) = $1
+  `, correo);
+  if (!user || user.verificado_en || !user.debe_cambiar_clave) {
+    throw new AppError(400, 'No encontramos una invitaci?n pendiente vigente para ese correo');
+  }
+  if (!token) {
+    const vigente = await db.one(
+      "SELECT 1 FROM credenciales_un_uso WHERE usuario_id = $1 AND proposito = 'activacion' AND vence_en > now() LIMIT 1",
+      user.id
+    );
+    if (!vigente) throw new AppError(400, 'La invitaci?n expir? o no tiene un c?digo activo');
+    return res.json({ ok: true, paso: 'codigo', correo: user.correo });
+  }
+  const credencial = await db.one(
+    "SELECT 1 FROM credenciales_un_uso WHERE usuario_id = $1 AND huella = $2 AND proposito = 'activacion' AND vence_en > now()",
+    user.id,
+    huella(token)
+  );
+  if (!credencial) throw new AppError(400, 'C?digo inv?lido o expirado para este correo');
+  return res.json({ ok: true, paso: 'clave', correo: user.correo });
+}));
+
 for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'recuperacion']]) {
   router.post(ruta, asynchronous(async (req, res) => {
-    const esquema = z.object({ token: tokenSchema });
-    const { token, clave } = validar(esquema.extend({ clave: proposito==='activacion' ? claveValida.optional() : claveValida }),req.body);
+    const esquema = z.object({ token: tokenSchema, correo: correoValido.optional() });
+    const { token, correo, clave } = validar(esquema.extend({ clave: proposito==='activacion' ? claveValida.optional() : claveValida }),req.body);
     const hash = clave ? await hashPassword(clave) : null;
     await db.transaction(async () => {
       const digest = huella(token);
@@ -244,6 +270,7 @@ for (const [ruta, proposito] of [['/activar', 'activacion'], ['/restablecer', 'r
         await db.one('SELECT id FROM acudientes WHERE usuario_id=$1 FOR UPDATE',credencial.usuario_id);
       }
       const user = await db.one('SELECT * FROM usuarios WHERE id = $1 FOR UPDATE', credencial.usuario_id);
+      if (correo && user.correo.toLowerCase() !== correo) throw new AppError(400, 'El c?digo no corresponde al correo indicado');
       const usada = await db.run('DELETE FROM credenciales_un_uso WHERE huella = $1 AND vence_en > now()', digest);
       if (!usada.rowCount || (!user.activo && user.verificado_en)) throw new AppError(400, 'Código inválido o expirado');
       if (proposito === 'activacion') {
